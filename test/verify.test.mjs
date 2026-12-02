@@ -99,3 +99,43 @@ test('verifyLive counts a fetch error as a failed attempt', async () => {
   equal(bad.attempts, 2);
   equal(bad.failures.length, 1);
 });
+
+test('checkLiveResponse drops a leading country code 1 from the phone, like the template does', () => {
+  const plus = { ...site, phone: '+1 (555) 555-0100' };
+  deepEqual(checkLiveResponse({ ...good, body: html('Joes Lawn', '<a href="tel:+15555550100">Call</a>') }, plus), []);
+  const one = { ...site, phone: '1 (555) 555-0100' };
+  deepEqual(checkLiveResponse({ ...good, body: html('Joes Lawn', 'Call (555) 555-0100') }, one), []);
+});
+
+test('verifyLive explains a fetch error in plain words, never a raw code', async () => {
+  const run = (err) =>
+    verifyLive('https://x.pages.dev', site, {
+      buildId: 'b1',
+      tries: 1,
+      delayMs: 0,
+      timeoutMs: 15000,
+      fetchImpl: async () => {
+        throw err;
+      },
+    });
+  const timeout = await run(new DOMException('timed out', 'TimeoutError'));
+  deepEqual(timeout.failures, ["Couldn't reach the site (no answer within 15 seconds)."]);
+  const dns = await run(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }));
+  deepEqual(dns.failures, ["Couldn't reach the site (the address isn't working yet)."]);
+  const other = await run(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }));
+  deepEqual(other.failures, ["Couldn't reach the site."]);
+});
+
+test('verifyLive cancels the build file body when it is not a 200', async () => {
+  let cancelled = false;
+  const impl = async (url) => {
+    if (url.endsWith('/lsk-build.txt')) {
+      const body = new ReadableStream({ cancel: () => (cancelled = true) });
+      return { status: 404, headers: new Headers(), body, text: async () => '' };
+    }
+    return new Response(good.body, { status: 200, headers: { 'x-robots-tag': 'noindex' } });
+  };
+  const r = await verifyLive('https://x.pages.dev', site, { buildId: 'b1', tries: 1, delayMs: 0, fetchImpl: impl });
+  equal(r.ok, false);
+  equal(cancelled, true);
+});

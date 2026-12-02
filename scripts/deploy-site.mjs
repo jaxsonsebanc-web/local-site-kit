@@ -42,9 +42,25 @@ async function main() {
     }
     return failSoft(err.message, 'Wait a minute and run it again. If it keeps failing, tell your partner.');
   }
-  upsertSiteIndex(SITES_INDEX, { slug, name: site.name, url, project: slug, deployedAt: new Date().toISOString() });
+  recordLive(slug, site, url);
+}
+
+/**
+ * Says the site is live, then saves its row in sites/index.csv. The site is live whatever happens to the file
+ * (Excel locks an open CSV), so the LIVE line comes first and a write error only changes the ending.
+ */
+export function recordLive(slug, site, url, { indexPath = SITES_INDEX, upsert = upsertSiteIndex } = {}) {
   console.log('✓ The site is on Cloudflare and passed the live check.');
   console.log(`LIVE ${url}`);
+  try {
+    upsert(indexPath, { slug, name: site.name, url, project: slug, deployedAt: new Date().toISOString() });
+  } catch (err) {
+    const locked = err.code === 'EBUSY' || err.code === 'EPERM';
+    failSoft(
+      "The site is live, but I couldn't update sites/index.csv.",
+      locked ? `Close index.csv in Excel, then run: node scripts/deploy-site.mjs ${slug}` : 'Tell your partner.',
+    );
+  }
 }
 
 // Run only when this file is executed directly, so tests can import it.
@@ -52,6 +68,6 @@ if (import.meta.main) {
   try {
     await main();
   } catch {
-    failSoft('Something went wrong while deploying the site.', USAGE);
+    failSoft('Something went wrong while deploying the site.', 'Tell your partner.');
   }
 }

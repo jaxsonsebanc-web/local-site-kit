@@ -32,12 +32,22 @@ export function checkLiveResponse({ status, headers, body }, site) {
   if (site.name && !titleText.toLowerCase().includes(site.name.toLowerCase())) {
     failures.push(`The page title does not contain "${site.name}".`);
   }
-  const digits = String(site.phone ?? '').replace(/\D/g, '');
+  // A leading country code 1 is dropped, as the template's own check does.
+  const all = String(site.phone ?? '').replace(/\D/g, '');
+  const digits = all.length === 11 && all.startsWith('1') ? all.slice(1) : all;
   if (digits && !String(body ?? '').includes(`tel:+1${digits}`) && !String(body ?? '').replace(/\D/g, '').includes(digits)) {
     failures.push(`The phone number ${site.phone} is not on the page.`);
   }
   if (site.demo && !/noindex/i.test(header(headers, 'x-robots-tag'))) failures.push('noindex header missing');
   return failures;
+}
+
+// Plain words for a failed request; the raw error code stays out of what the friend sees.
+function unreachable(err, timeoutMs) {
+  const code = err.cause?.code ?? err.code;
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') return `Couldn't reach the site (no answer within ${Math.round(timeoutMs / 1000)} seconds).`;
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return "Couldn't reach the site (the address isn't working yet).";
+  return "Couldn't reach the site.";
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -58,11 +68,13 @@ export async function verifyLive(url, site, { buildId, tries = 12, delayMs = 500
       failures = checkLiveResponse({ status: page.status, headers: page.headers, body: await page.text() }, site);
       if (failures.length === 0) {
         const build = await get(`${base}/lsk-build.txt`);
-        const live = build.status === 200 ? (await build.text()).trim() : '';
+        let live = '';
+        if (build.status === 200) live = (await build.text()).trim();
+        else await build.body?.cancel();
         if (live !== String(buildId).trim()) failures = ['The live site is still showing an older version'];
       }
     } catch (err) {
-      failures = [`Could not reach ${base} (${err.cause?.code ?? err.name}).`];
+      failures = [unreachable(err, timeoutMs)];
     }
     if (failures.length === 0) return { ok: true, failures: [], attempts: attempt };
     if (attempt === 1 && tries > 1) onWait?.();

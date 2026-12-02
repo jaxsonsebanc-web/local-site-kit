@@ -21,7 +21,10 @@ async function findUrl(slug) {
   if (row) return row.url;
   const r = await wrangler(listArgs());
   if (r.code !== 0) {
-    throw new Error(isNotLoggedIn(`${r.stdout}\n${r.stderr}`) ? "Cloudflare isn't logged in on this computer." : 'Cloudflare could not list your projects.');
+    const loggedOut = isNotLoggedIn(`${r.stdout}\n${r.stderr}`);
+    throw Object.assign(new Error(loggedOut ? "Cloudflare isn't logged in on this computer." : 'Cloudflare could not list your projects.'), {
+      code: loggedOut ? 'not-logged-in' : 'wrangler',
+    });
   }
   return productionUrl(parseProjectList(r.stdout), slug);
 }
@@ -46,7 +49,8 @@ async function main() {
   try {
     url = await findUrl(slug);
   } catch (err) {
-    return failSoft(err.message, 'Run /setup again to log in, then try again.');
+    if (err.code === 'not-logged-in') return failSoft(err.message, 'Run /setup again to log in.');
+    return failSoft(err.message, 'Wait a minute and run it again. If it keeps failing, tell your partner.');
   }
   if (!url) return failSoft("This site isn't on Cloudflare yet.", `Run: node scripts/deploy-site.mjs ${slug}`);
   const result = await verifyLive(url, site, { buildId, onWait: waiting });
@@ -63,6 +67,6 @@ if (import.meta.main) {
   try {
     await main();
   } catch {
-    failSoft('Something went wrong while checking the live site.', USAGE);
+    failSoft('Something went wrong while checking the live site.', 'Tell your partner.');
   }
 }

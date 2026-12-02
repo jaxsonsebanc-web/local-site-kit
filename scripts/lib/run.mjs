@@ -120,9 +120,7 @@ export function wranglerEntry() {
 }
 
 function writeProblem(message, nextStep) {
-  const text = `✖ ${message}
-→ ${nextStep}
-`;
+  const text = `✖ ${message}\n→ ${nextStep}\n`;
   try {
     writeSync(2, text); // synchronous, so the text is out before we exit
   } catch {
