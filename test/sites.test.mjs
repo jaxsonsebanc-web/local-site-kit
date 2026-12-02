@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { copyTemplate, nextPhotoNumber, photoExtension, prefillSiteJson, shotStamp, siteDir } from '../scripts/lib/sites.mjs';
 import { serveDir } from '../scripts/lib/serve.mjs';
+import { makeSiteFolder } from '../scripts/new-site.mjs';
 import { run } from '../scripts/lib/run.mjs';
 import { cand, makeRun } from './fixtures/make-run.mjs';
 
@@ -164,6 +165,28 @@ test('new-site makes a git repo with a first commit, and a second run refuses', 
     const again = await cli('new-site.mjs', ['demo-one', '--no-install'], tmp, git);
     equal(again.code, 1);
     equal(again.stderr, '✖ A site called "demo-one" already exists.\n→ To change it, run /build-site again with what to change.\n');
+  }));
+
+test('new-site takes away a half-made folder when the template copy stops partway', () =>
+  withTemp(async (tmp) => {
+    const dir = join(tmp, 'sites', 'demo-half');
+    // A copy that has made the folder and one file, then fails (a full disk, a file another program has open).
+    const copy = async (_from, to) => {
+      await mkdir(to, { recursive: true });
+      await writeFile(join(to, 'package.json'), '{}');
+      throw new Error('copy stopped');
+    };
+    await assertRejects(makeSiteFolder({ dir, slug: 'demo-half', candidate: null, install: false, copy }), /copy stopped/);
+    equal(existsSync(dir), false, 'the half-made folder is gone, so a second run does not say it already exists');
+  }));
+
+test('makeSiteFolder never deletes a folder that was already there', () =>
+  withTemp(async (tmp) => {
+    const dir = join(tmp, 'sites', 'demo-kept');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'FACTS.md'), 'notes\n');
+    await assertRejects(makeSiteFolder({ dir, slug: 'demo-kept', candidate: null, install: false }), /already exists/);
+    equal(readFileSync(join(dir, 'FACTS.md'), 'utf8'), 'notes\n');
   }));
 
 test('new-site with a bad name says so and makes nothing', () =>

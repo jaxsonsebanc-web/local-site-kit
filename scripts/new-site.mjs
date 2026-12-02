@@ -47,26 +47,9 @@ async function main() {
   if (!(await hasGitIdentity())) return fail("Git doesn't know who you are yet.", 'Run /setup again; it sets this up.');
   const candidate = values.lead === undefined ? null : findCandidate(values.lead);
 
-  await mkdir(dirname(dir), { recursive: true });
-  await copyTemplate(TEMPLATE_DIR, dir);
   try {
-    const file = join(dir, 'site.json');
-    const site = prefillSiteJson(JSON.parse(await readFile(file, 'utf8')), candidate);
-    await writeFile(file, JSON.stringify(site, null, 2) + '\n');
-
-    const init = await run('git', ['init', '-b', 'main'], { cwd: dir });
-    if (init.code !== 0) throw Object.assign(new Error('git init'), { detail: tail(init) });
-    if (!values['no-install']) {
-      console.log('Installing the site tools. This takes a minute or two...');
-      const install = await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: dir });
-      if (install.code !== 0) throw Object.assign(new Error('npm install'), { detail: tail(install) });
-    }
-    const add = await run('git', ['add', '-A'], { cwd: dir });
-    const commit = add.code === 0 ? await run('git', ['commit', '-m', `Start ${site.name || slug} site from local-site-kit`], { cwd: dir }) : add;
-    if (commit.code !== 0) throw Object.assign(new Error('git commit'), { detail: tail(commit) });
+    await makeSiteFolder({ dir, slug, candidate, install: !values['no-install'] });
   } catch (err) {
-    // Take the half-made folder away, so running this again starts clean instead of saying the site exists.
-    await rm(dir, { recursive: true, force: true });
     if (err.detail !== undefined) {
       process.stderr.write(`${err.detail}\n`);
       return fail(`Making the site folder stopped at ${err.message}.`, 'Check your internet connection, then run it again.');
@@ -74,6 +57,38 @@ async function main() {
     throw err;
   }
   console.log(`✓ Site folder ready: workspace/sites/${slug}`);
+}
+
+/**
+ * Copies the template to dir, fills in site.json, makes the git repo, installs the site's tools (when install is
+ * true) and makes the first commit. copy is swappable so tests can make the copy fail.
+ */
+export async function makeSiteFolder({ dir, slug, candidate, install, copy = copyTemplate }) {
+  await mkdir(dirname(dir), { recursive: true });
+  // Checked here, outside the try, so the cleanup below only ever deletes a folder this call made.
+  if (existsSync(dir)) throw new Error(`${dir} already exists`);
+  try {
+    // Inside the try: a copy that stops partway leaves a half-made folder, and the cleanup below takes it away.
+    await copy(TEMPLATE_DIR, dir);
+    const file = join(dir, 'site.json');
+    const site = prefillSiteJson(JSON.parse(await readFile(file, 'utf8')), candidate);
+    await writeFile(file, JSON.stringify(site, null, 2) + '\n');
+
+    const init = await run('git', ['init', '-b', 'main'], { cwd: dir });
+    if (init.code !== 0) throw Object.assign(new Error('git init'), { detail: tail(init) });
+    if (install) {
+      console.log('Installing the site tools. This takes a minute or two...');
+      const result = await run('npm', ['install', '--no-audit', '--no-fund'], { cwd: dir });
+      if (result.code !== 0) throw Object.assign(new Error('npm install'), { detail: tail(result) });
+    }
+    const add = await run('git', ['add', '-A'], { cwd: dir });
+    const commit = add.code === 0 ? await run('git', ['commit', '-m', `Start ${site.name || slug} site from local-site-kit`], { cwd: dir }) : add;
+    if (commit.code !== 0) throw Object.assign(new Error('git commit'), { detail: tail(commit) });
+  } catch (err) {
+    // Take the half-made folder away, so running this again starts clean instead of saying the site exists.
+    await rm(dir, { recursive: true, force: true });
+    throw err;
+  }
 }
 
 // Run only when this file is executed directly, so tests can import it.
