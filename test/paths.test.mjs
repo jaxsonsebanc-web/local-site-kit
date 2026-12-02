@@ -4,6 +4,7 @@ import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import * as paths from '../scripts/lib/paths.mjs';
 
@@ -39,6 +40,28 @@ test('latestRunDir picks the newest createdAt, not the newest name', async () =>
   } finally {
     await rm(tmp, { recursive: true, force: true });
     await rm(empty, { recursive: true, force: true });
+  }
+});
+
+test('latestRunDir with doneOnly skips runs that did not finish', async () => {
+  const tmp = await mkdtemp(join(tmpdir(), 'lsk tést-'));
+  try {
+    const mark = (name, createdAt, extra) => {
+      const dir = join(tmp, name);
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'run.json'), JSON.stringify({ createdAt, ...extra }));
+    };
+    mark('a-done', '2026-12-01T10:00:00Z', { status: 'done' });
+    mark('b-failed', '2026-12-01T11:00:00Z', { status: 'failed' });
+    mark('c-nostatus', '2026-12-01T12:00:00Z', {});
+    mark('d-running', '2026-12-01T13:00:00Z', { status: 'running' });
+    ok(latestRunDir(tmp, { doneOnly: true }).endsWith('a-done'));
+    ok(latestRunDir(tmp).endsWith('d-running')); // the default is unchanged
+    ok(latestRunDir(tmp, {}).endsWith('d-running'));
+    unlinkSync(join(tmp, 'a-done', 'run.json')); // gone: no finished run is left
+    equal(latestRunDir(tmp, { doneOnly: true }), null);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
   }
 });
 

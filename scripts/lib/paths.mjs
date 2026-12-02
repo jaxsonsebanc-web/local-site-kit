@@ -35,8 +35,11 @@ export function newRunDir(date, townSlug, leadsDir = LEADS_DIR, now = new Date()
   }
 }
 
-/** The run folder with the newest run.json createdAt (not the newest name), or null. */
-export function latestRunDir(leadsDir = LEADS_DIR) {
+/**
+ * The run folder with the newest run.json createdAt (not the newest name), or null.
+ * With doneOnly, folders whose run.json status is not "done" are skipped.
+ */
+export function latestRunDir(leadsDir = LEADS_DIR, { doneOnly = false } = {}) {
   let entries;
   try {
     entries = readdirSync(leadsDir, { withFileTypes: true });
@@ -49,7 +52,9 @@ export function latestRunDir(leadsDir = LEADS_DIR) {
     if (!e.isDirectory()) continue;
     let time;
     try {
-      time = Date.parse(JSON.parse(readFileSync(join(leadsDir, e.name, 'run.json'), 'utf8')).createdAt);
+      const meta = JSON.parse(readFileSync(join(leadsDir, e.name, 'run.json'), 'utf8'));
+      if (doneOnly && meta.status !== 'done') continue;
+      time = Date.parse(meta.createdAt);
     } catch {
       continue;
     }
