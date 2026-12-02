@@ -58,7 +58,8 @@ Building and showing sites:
 - `npx wrangler pages project delete` followed by a site's name: removes that demo site from your Cloudflare
   account, when you ask for it after your partner's version is live (`/handoff` explains).
 - `npx playwright install chromium`: installs the browser the kit uses to take screenshots of a site.
-- `.claude/skills/impeccable/scripts/impeccable`: the design skill that picks a site's look.
+- `.claude/skills/impeccable/scripts/impeccable`: the design skill that picks a site's look. The kit runs it
+  for one site through `node scripts/design.mjs`, in that site's folder.
 
 Getting the newest kit (`/update`):
 - `git pull`: downloads the kit's newest version.

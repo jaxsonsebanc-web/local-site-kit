@@ -93,16 +93,37 @@ the business's work.
 
 ## 6. Pick a direction
 
-Use the impeccable skill (`.claude/skills/impeccable/SKILL.md`) with the site folder as its project. Run its
-launcher from the kit folder with the site as the target:
-`.claude/skills/impeccable/scripts/impeccable context --target workspace/sites/<slug>`.
-If it asks for a PRODUCT.md, write a short one in the site folder from FACTS.md (who the business is, who
-its customers are, and that this is a demo to show the owner) instead of interviewing him.
+Use the impeccable skill (`.claude/skills/impeccable/SKILL.md`) with the site folder as its project, in the
+short form below. It condenses impeccable's new-work flow: where impeccable's own text and this step differ,
+this step wins.
 
-1. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
-2. Offer him 3 directions, one line each (like "Workshop: dark steel, bold condensed type, fast scroll
-   reveals"), or he can say "you pick".
-3. Impeccable writes this site's design system to `workspace/sites/<slug>/DESIGN.md`.
+Run every impeccable command through the kit, never through its launcher directly:
+`node scripts/design.mjs <slug> <command and its options>`. It runs the command with the site folder as its
+working folder, so the command finds the site's PRODUCT.md and writes into the site. Wherever impeccable's text
+says `.claude/skills/impeccable/scripts/impeccable <command>`, run `node scripts/design.mjs <slug> <command>`
+instead, with paths relative to the site folder (like `src/pages/index.astro`).
+
+1. Write `workspace/sites/<slug>/PRODUCT.md`, short, from FACTS.md: who the business is, who its customers
+   are, and that this is a demo to show the owner. Don't interview him: this replaces impeccable's init.
+2. Run `node scripts/design.mjs <slug> context` and read what it prints.
+3. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
+4. Roll the direction: `node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`. Never
+   skip it: the roll is what keeps his demos from all looking alike. Follow what it prints for your own
+   grounded directions and the challengers' verdicts. It assigns one direction.
+5. Offer him 3 directions in chat, one line each (like "Workshop: dark steel, bold condensed type, fast scroll
+   reveals"): the assigned one first, then two more from the roll. He can say "you pick": that takes the
+   assigned one.
+6. Write the direction contract yourself: put its text in `workspace/sites/<slug>/.impeccable/brief.md`, then
+   run `node scripts/design.mjs <slug> surface-brief write src/pages/index.astro .impeccable/brief.md`.
+7. Write `workspace/sites/<slug>/DESIGN.md` yourself: the chosen direction's colours (as tokens), type,
+   composition, motion and rules.
+
+What this short form leaves out, and why: impeccable's decision page (`serve-question`), comps and image
+generation, and its finish-reviewer and documenter subagents. They need him at a browser page, or they spend
+his Pro usage. The 3 lines in chat, and the contract and DESIGN.md you write, take their place.
+
+Impeccable's output can end with a sentence to show him about "setup issues" and `/impeccable doctor`, or with
+advice to turn on its design hook. Don't show him either one, and don't act on them.
 
 ### Taste rules
 
@@ -125,7 +146,8 @@ Then run `node scripts/check-site.mjs <slug>`. Fix everything it lists and run i
 
 1. Run `node scripts/screenshot.mjs <slug>`. Open both pictures it saves (1440 wide and 390 wide) and look at
    them closely. Fix what's off, then run `check-site` and `screenshot` again.
-2. Do a polish pass with the impeccable skill (its `polish` command) on the site folder, then run
+2. Do a polish pass with the impeccable skill (its `polish` command) on the site folder, running any
+   impeccable command it names through `node scripts/design.mjs <slug>`. Then run
    `node scripts/check-site.mjs <slug>` again.
 3. Run `node scripts/screenshot.mjs <slug> --open` to show him the pictures.
 

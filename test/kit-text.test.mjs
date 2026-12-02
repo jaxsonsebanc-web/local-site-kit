@@ -443,3 +443,16 @@ test('/setup skips the GitHub sign-up and login when only the git name is missin
   const before = step7.slice(0, firstLogin);
   ok(/`GitHub login` is already `✓`[\s\S]*skip to 4/.test(before), 'step 7 skips to its git commands when GitHub login is already ✓');
 });
+
+test('/build-site runs impeccable through node scripts/design.mjs, rolls the direction and hides its setup notice', () => {
+  // The launcher run from the kit folder reads PRODUCT.md from the kit folder, so concept-seed fails there; design.mjs
+  // runs it in the site's folder with no cd and no "..".
+  const text = textOf('.claude/skills/build-site/SKILL.md');
+  ok(!/`\.claude\/skills\/impeccable\/scripts\/impeccable (?!<command>`)/.test(text), 'build-site runs the launcher directly');
+  const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.'));
+  ok(step6.includes('`node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`'), 'step 6 rolls through design.mjs');
+  ok(step6.includes('`node scripts/design.mjs <slug> context`'), 'step 6 reads the context through design.mjs');
+  ok(/"you pick"[\s\S]{0,40}assigned/.test(step6), '"you pick" takes the assigned direction');
+  ok(/serve-question/.test(step6) && /finish-reviewer/.test(step6) && /documenter/.test(step6), 'step 6 says what it leaves out');
+  ok(/setup issues/.test(step6) && /Don't show him/.test(step6), 'step 6 hides the setup-issues line');
+});
