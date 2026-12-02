@@ -25,6 +25,35 @@ export function concurrency() {
   return Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
 }
 
+/** A count with its word in the right form: "1 town", "3 towns", "1 search", "4 searches". */
+export function plural(count, one, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** The trade names in the text of data/trades.json (strings or {label}), or null when it is not a list. */
+export function tradeLabels(text) {
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(list)) return null;
+  return list.map((t) => (typeof t === 'string' ? t : t?.label)).filter((t) => typeof t === 'string' && t.trim());
+}
+
+/** Data rows in the scraper's results file. No file counts as none; any other read problem is a real error. */
+function countRows(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    if (err.code === 'ENOENT') return 0;
+    throw err;
+  }
+  return Math.max(0, parseCsv(text).length - 1);
+}
+
 /** A path for the friend to read: relative to the kit when it is inside it, otherwise in full. */
 function shown(path) {
   const rel = relative(ROOT, path);
@@ -99,13 +128,14 @@ function chooseTrades(values) {
   if (values.trades !== undefined) {
     labels = values.trades.split(',').map((t) => t.trim()).filter(Boolean);
   } else {
-    let list;
     try {
-      list = JSON.parse(readFileSync(TRADES_PATH, 'utf8'));
+      labels = tradeLabels(readFileSync(TRADES_PATH, 'utf8'));
     } catch {
+      labels = null; // a missing or locked file is read the same as a damaged one
+    }
+    if (!labels) {
       return fail('The list of trades to search could not be read.', 'Name the trades yourself, like: --trades "barber shop, tree service"');
     }
-    labels = list.map((t) => (typeof t === 'string' ? t : t?.label)).filter((t) => typeof t === 'string' && t.trim());
   }
   const trades = [];
   for (const label of labels) {
@@ -155,32 +185,44 @@ async function main() {
   writeFileSync(queriesPath, queries.join('\n') + '\n');
 
   // newRunDir wrote createdAt; keep it, because the newest createdAt marks the latest run.
+  // status says how the run ended: "running" until the scraper is done, then "done" (with rows) or "failed".
+  // A failed run can leave a raw.csv behind (header only, or part of a crashed search), so only status tells.
   const { createdAt } = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'));
   const meta = { createdAt, runId: basename(runDir), places, trades, depth, scraperVersion: SCRAPER_VERSION };
-  writeFileSync(join(runDir, 'run.json'), JSON.stringify(meta, null, 2) + '\n');
+  const saveRun = (outcome) => writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...meta, ...outcome }, null, 2) + '\n');
+  const failRun = (message, nextStep) => {
+    saveRun({ status: 'failed' });
+    return fail(message, nextStep);
+  };
+  saveRun({ status: 'running' });
 
-  console.log(`Searching ${places.length} towns × ${trades.length} trades (${queries.length} searches). This takes about ${etaMinutes(queries.length, depth)} minutes.`);
+  const eta = etaMinutes(queries.length, depth);
+  console.log(
+    `Searching ${plural(places.length, 'town')} × ${plural(trades.length, 'trade')} (${plural(queries.length, 'search', 'searches')}). This takes about ${plural(eta, 'minute')}.`,
+  );
 
   const args = scraperArgs({ queriesPath, resultsPath, depth, concurrency: concurrency() });
   const isScript = /\.mjs$/i.test(scraper);
-  const result = await run(isScript ? process.execPath : scraper, isScript ? [resolve(scraper), ...args] : args, {
-    cwd: runDir,
-    env: { ...process.env, DISABLE_TELEMETRY: '1' },
-    logFile: logPath,
-  });
-  if (result.code !== 0) {
-    return fail(`The map search stopped with an error (details in ${shown(logPath)}).`, MAP_SEARCH_HELP);
-  }
-
+  let result;
   let rows = 0;
   try {
-    rows = parseCsv(readFileSync(resultsPath, 'utf8')).length - 1;
-  } catch {
-    // No results file: the same as finding nothing.
+    result = await run(isScript ? process.execPath : scraper, isScript ? [resolve(scraper), ...args] : args, {
+      cwd: runDir,
+      env: { ...process.env, DISABLE_TELEMETRY: '1' },
+      logFile: logPath,
+    });
+    if (result.code === 0) rows = countRows(resultsPath);
+  } catch (err) {
+    saveRun({ status: 'failed' }); // anything unexpected still leaves the run marked as failed
+    throw err;
   }
-  if (rows < 1) return fail('The map search found nothing.', 'Check your internet, then run /find-leads again. If it fails twice, see docs/TROUBLESHOOTING.md#map-search');
+  if (result.code !== 0) {
+    return failRun(`The map search stopped with an error (details in ${shown(logPath)}).`, MAP_SEARCH_HELP);
+  }
+  if (rows < 1) return failRun('The map search found nothing.', 'Check your internet, then run /find-leads again. If it fails twice, see docs/TROUBLESHOOTING.md#map-search');
 
-  console.log(`✓ ${rows} places saved to ${shown(resultsPath)}`);
+  saveRun({ status: 'done', rows });
+  console.log(`✓ ${plural(rows, 'place')} saved to ${shown(resultsPath)}`);
   console.log('Next: node scripts/filter-leads.mjs');
 }
 
