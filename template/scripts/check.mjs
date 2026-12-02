@@ -121,6 +121,8 @@ export function runChecks({ distDir, site }) {
 
   const phoneSet = String(site.phone ?? '').trim() !== '';
   if (String(site.name ?? '').trim() === '' || !phoneSet) fail('site.json needs the business name and phone');
+  // Without 10 digits the pages get no tel: link, so the call buttons and Contact section vanish.
+  if (phoneSet && phoneDigits(site.phone) === null) fail('site.json phone must be a full 10-digit number');
 
   if (!existsSync(join(distDir, 'index.html'))) {
     fail('The build has no index.html, so the site did not build.');

@@ -178,6 +178,14 @@ test('a blank name or phone fails', async () => {
   }
 });
 
+test('a phone that is not a full 10-digit number fails in plain words', async () => {
+  // telHref gives '' for such a phone, so the build has no tel: link at all.
+  const html = DEMO_HTML.replace(/<a href="tel:[^<]*<\/a>/, '');
+  const r = await check({ ...DEMO_FILES, 'index.html': html }, { ...DEMO_SITE, phone: '555-0100' });
+  equal(r.ok, false);
+  ok(r.failures.includes('site.json phone must be a full 10-digit number'), r.failures.join('\n'));
+});
+
 test('a tel: link that does not match site.json fails, and so does no tel: link', async () => {
   const wrong = await check({ ...DEMO_FILES, 'index.html': DEMO_HTML.replace('tel:+15555550100', 'tel:+15555550199') }, DEMO_SITE);
   equal(wrong.ok, false);
