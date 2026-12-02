@@ -59,9 +59,11 @@ A listing with no website on Google Maps may still have one. Check each candidat
    Then pick one outcome:
    - `has_site`: a result that counts is the business's own website. A dead or parked domain the business owns
      also counts as `has_site`.
-   - `confirmed_no_site`: the search worked and no result that counts is the business's own website.
+   - `confirmed_no_site`: the search worked and no result that counts is the business's own website. That
+     includes a search where no result mentions the business at all: that's still `confirmed_no_site`.
      Facebook, Instagram, Yelp, Nextdoor, Angi, BBB and other directory or social pages are not a website.
-   - `unsure`: you can't tell, or the search failed or returned nothing usable. A failed search is never
+   - `unsure`: only these three: the search failed, the search came back with no results, or a result may
+     be the business's own website and you can't tell whether it is. A failed search is never
      `confirmed_no_site`.
 4. Write the batch with the Write tool to `workspace/leads/<run>/batch-<n>.json` (`n` = 1, 2, 3…), one entry
    per business, with the evidence: what you searched and what decided it, with the link.

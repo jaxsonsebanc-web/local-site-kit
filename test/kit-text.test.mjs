@@ -456,3 +456,14 @@ test('/build-site runs impeccable through node scripts/design.mjs, rolls the dir
   ok(/serve-question/.test(step6) && /finish-reviewer/.test(step6) && /documenter/.test(step6), 'step 6 says what it leaves out');
   ok(/setup issues/.test(step6) && /Don't show him/.test(step6), 'step 6 hides the setup-issues line');
 });
+
+test('/find-leads counts a search that worked but never mentions the business as confirmed, never unsure', () => {
+  // Task 12 found the two bullets readable both ways: the strict reading sent 12 of 20 to unsure.
+  const text = textOf('.claude/skills/find-leads/SKILL.md');
+  const confirmed = /^ {3}- `confirmed_no_site`:[\s\S]*?(?=^ {3}- `)/m.exec(text)?.[0];
+  const unsure = /^ {3}- `unsure`:[\s\S]*?(?=^\d\.)/m.exec(text)?.[0];
+  ok(confirmed && unsure, 'the skill has both bullets');
+  ok(/no result mentions the business at all/.test(confirmed), 'confirmed_no_site covers results that never mention the business');
+  ok(!/nothing usable|you can't tell,/.test(unsure), 'unsure no longer has the catch-all wording');
+  ok(/failed/.test(unsure) && /no results/.test(unsure) && /can't tell whether/.test(unsure), 'unsure is only a failed or empty search, or a possible own site');
+});
