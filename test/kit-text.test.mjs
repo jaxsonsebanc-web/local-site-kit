@@ -432,3 +432,14 @@ test('every restart closes the PowerShell window and opens a new one before star
   }
   ok(restarts >= 4, `expected the restarts in SETUP.md, TROUBLESHOOTING.md and the setup and update skills, found ${restarts}`);
 });
+
+test('/setup skips the GitHub sign-up and login when only the git name is missing', () => {
+  // Step 7 runs when either line is ✗. When GitHub login is already ✓ and only the git name is ✗, sending him
+  // through sign-up and `gh auth login` again makes him re-authorize an account that already works.
+  const text = textOf('.claude/skills/setup/SKILL.md');
+  const step7 = text.slice(text.indexOf('## 7.'), text.indexOf('## 8.'));
+  const firstLogin = step7.indexOf('github.com/signup');
+  ok(firstLogin !== -1, 'step 7 sends him to sign up');
+  const before = step7.slice(0, firstLogin);
+  ok(/`GitHub login` is already `✓`[\s\S]*skip to 4/.test(before), 'step 7 skips to its git commands when GitHub login is already ✓');
+});

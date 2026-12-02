@@ -83,7 +83,7 @@ If the `Kit folder location` line is `!`, read it to him. It's a warning, not a 
 ## 7. GitHub (where finished sites go for his partner)
 
 - Check: `GitHub login` is `✓` and `Git name for commits` is `✓`.
-- Do:
+- Do: if `GitHub login` is already `✓` (only the git name is `✗`), skip to 4.
   1. Human step. Tell him:
      1. Open https://github.com/signup
      2. Follow the steps to make an account (email, password, username), and verify your email.
