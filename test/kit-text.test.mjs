@@ -480,6 +480,27 @@ test("/build-site step 6 asks him none of impeccable's questions: no init interv
   );
 });
 
+test('/build-site step 6 sends him no confirmation question and never asks refresh, overwrite or merge for DESIGN.md', () => {
+  // new-work.md step 2 says "Skip settled facts, not the confirmation", so a literal reader still sends one compact
+  // confirmation. Its step 7 asks refresh, overwrite or merge whenever a DESIGN.md exists, and item 8 always writes
+  // one before the build: without these lines he'd get that question on every build and every re-run.
+  const text = textOf('.claude/skills/build-site/SKILL.md');
+  const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.'));
+  const item1 = /^1\. [\s\S]*?(?=^2\. )/m.exec(step6)?.[0].replace(/\s+/g, ' ') ?? '';
+  ok(
+    /Don't send him a confirmation question either[^.]*: FACTS\.md settles the facts, so go straight on\./.test(item1),
+    'step 6.1 rules out the compact confirmation',
+  );
+  const item8 = /^8\. [\s\S]*?(?=\n\n)/m.exec(step6)?.[0].replace(/\s+/g, ' ') ?? '';
+  ok(item8.includes('DESIGN.md'), 'step 6.8 writes DESIGN.md');
+  ok(/This DESIGN\.md is the one\./.test(item8), "step 6.8's DESIGN.md is final");
+  ok(/[Nn]ever ask him[^.]*refresh, overwrite or merge/.test(item8), 'step 6.8 overrides the refresh/overwrite/merge ask by name');
+  ok(
+    /On a re-run, update DESIGN\.md yourself only when the direction changed, and run no documenter\./.test(item8),
+    'a re-run updates DESIGN.md itself and runs no documenter',
+  );
+});
+
 test('/build-site step 6 lists its own directions before the roll, reads ASSIGNED INDEX against them, and offers 3 in chat', () => {
   // concept-seed's ASSIGNED INDEX numbers a list it never prints: impeccable's new-work-world steps 1-3 build that
   // list first. Its PRESENTATION block sends the hand to the decision page, which step 6 replaces with 3 chat lines.

@@ -109,7 +109,8 @@ runs its launcher (`.claude/skills/impeccable/scripts/impeccable`) with a comman
 1. Write `workspace/sites/<slug>/PRODUCT.md`, short, from FACTS.md: who the business is, who its customers
    are, and that this is a demo to show the owner. Don't interview him: this replaces impeccable's init.
    Don't ask him impeccable's product questions either (its new-work step 2, "Ask what will change the
-   work"): FACTS.md and PRODUCT.md answer them.
+   work"): FACTS.md and PRODUCT.md answer them. Don't send him a confirmation question either (that step says
+   to keep one): FACTS.md settles the facts, so go straight on.
 2. Run `node scripts/design.mjs <slug> context` and read what it prints.
 3. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
 4. Before the roll, make your own directions, as impeccable's `reference/new-work-world.md` steps 1 to 3 ask:
@@ -126,7 +127,9 @@ runs its launcher (`.claude/skills/impeccable/scripts/impeccable`) with a comman
 7. Write the direction contract yourself: put its text in `workspace/sites/<slug>/.impeccable/brief.md`, then
    run `node scripts/design.mjs <slug> surface-brief write src/pages/index.astro .impeccable/brief.md`.
 8. Write `workspace/sites/<slug>/DESIGN.md` yourself: the chosen direction's colours (as tokens), type,
-   composition, motion and rules.
+   composition, motion and rules. This DESIGN.md is the one. Never ask him impeccable's refresh, overwrite
+   or merge question (its new-work step 7 asks it when a DESIGN.md already exists). On a re-run, update
+   DESIGN.md yourself only when the direction changed, and run no documenter.
 
 What this short form leaves out, and why: impeccable's decision page (`serve-question`), comps and image
 generation, and its finish-reviewer and documenter subagents. They need him at a browser page, or they spend
