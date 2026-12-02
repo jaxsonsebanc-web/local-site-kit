@@ -1,0 +1,134 @@
+---
+name: build-site
+description: Builds a demo website for one business that has no website - checks it still has none, writes down only sourced facts, picks a design direction, builds, checks, screenshots, and puts it live (hidden from search engines). Use when he types /build-site <business>, or asks to change a demo he already built.
+argument-hint: "<business name or phone> [what to change]"
+---
+
+# /build-site
+
+What he typed after `/build-site`: `$ARGUMENTS`
+
+Run every command from the kit folder, one per tool call, exactly as written here. `<slug>` is the site's
+folder name: the business name in lowercase letters, numbers and dashes, at most 58 characters
+(`Bob's Lawn Care` → `bobs-lawn-care`). The site lives in `workspace/sites/<slug>/`.
+
+## 1. Find the business
+
+Run `node scripts/lead-info.mjs --find "<name or phone>"`.
+
+- One match: it prints JSON with `candidate` (the call-sheet row; `candidate.id` is its id), `check` (the
+  website check, or `null`), `runId` (its search folder under `workspace/leads/`), `raw` (everything the map
+  listing had) and `stale`.
+- Several matches: it lists them. Ask him which one, then run it again with that one's phone number.
+- No match: tell him, and ask for the exact name or the phone number from his call sheet.
+
+If `workspace/sites/<slug>/` already exists, this is a **change round**: go to step 10.
+
+## 2. Make sure it still has no website
+
+- `check.outcome` is `has_site`: stop. Tell him this business already has a website, so it's not one the kit
+  builds for.
+- `check.outcome` is `confirmed_no_site` and `stale` is `false`: go on.
+- Otherwise (no check yet, `unsure`, or `stale` is `true`, meaning it was checked more than 14 days ago):
+  check it again now, exactly as step 4 of `.claude/skills/find-leads/SKILL.md` says (WebSearch
+  `"<name>" <town> <state>`, the same counting rule, the same three outcomes). Write the one result to
+  `workspace/leads/<runId>/batch-recheck-<slug>.json` and save it with
+  `node scripts/record-check.mjs workspace/leads/<runId> --batch workspace/leads/<runId>/batch-recheck-<slug>.json`.
+  Build only if it came back `confirmed_no_site`. For `has_site`, stop as above. For `unsure`, tell him what
+  you found and stop.
+
+## 3. Make the site folder
+
+Run `node scripts/new-site.mjs <slug> --lead <id>` with `<id>` = `candidate.id`. It copies the template, fills
+`site.json` with the name, trade, phone, town, address, rating and review count, and installs the site's tools
+(a minute or two). Read `workspace/sites/<slug>/SITE-NOTES.md` once: it says where everything lives.
+
+## 4. Write down the facts
+
+Write `workspace/sites/<slug>/FACTS.md`. Sources: the `raw` listing from step 1 (category, address, hours,
+rating, review count, review texts, about, descriptions, images; its `link` is the Google Maps listing), plus
+the business's social page (`candidate.website`) if WebFetch can open it.
+
+It has three sections:
+
+- **Sourced facts.** One line per fact, each with the link it came from.
+- **Photos.** One line per photo with where it came from, then this line:
+  "Photos are from the public Google listing; owner must approve or replace before launch."
+- **Ask the owner.** Everything a site would want but no source states: services nobody listed, years in
+  business, licenses, insurance, prices, free quotes, owner names, a logo, anything else. This list stays off
+  the demo, and his partner needs it after a yes.
+
+**Only sourced facts go on the site.** Fill the rest of `site.json` from the Sourced facts only: `serviceArea`,
+`hours`, `services` (only services a source names), `description`, and `reviews`.
+
+Reviews are real text from the listing only (`raw.user_reviews`: `Name` and `Description`), never written
+or reworded by you. Each is
+`{"text": "...", "author": "Maria G."}`: the reviewer's first name and last initial. To shorten one, cut it
+and mark the cut with `…`; change nothing else.
+
+## 5. Photos
+
+Run `node scripts/get-photos.mjs <slug> <photo address> <photo address>` with the `image` address of each
+entry in `raw.images` (and photos from the business's social page, if WebFetch reached it). Then open
+`workspace/sites/<slug>/src/assets/photos/photos.json` and fill every photo's `alt` with what it shows.
+
+No usable photos? The design works on type and color alone. Never use AI-made or stock images posing as
+the business's work.
+
+## 6. Pick a direction
+
+Use the impeccable skill (`.claude/skills/impeccable/SKILL.md`) with the site folder as its project. Run its
+launcher from the kit folder with the site as the target:
+`.claude/skills/impeccable/scripts/impeccable context --target workspace/sites/<slug>`.
+If it asks for a PRODUCT.md, write a short one in the site folder from FACTS.md (who the business is, who
+its customers are, and that this is a demo to show the owner) instead of interviewing him.
+
+1. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
+2. Offer him 3 directions, one line each (like "Workshop: dark steel, bold condensed type, fast scroll
+   reveals"), or he can say "you pick".
+3. Impeccable writes this site's design system to `workspace/sites/<slug>/DESIGN.md`.
+
+### Taste rules
+
+These apply to every demo:
+- Dense, confident and alive, with real motion.
+- No "one object in a void", no repeated section formula, no generic gradients, no emoji icons.
+- Each new demo differs visibly from the earlier ones (compare their DESIGN.md files).
+
+## 7. Build
+
+Restyle the starter sections in `workspace/sites/<slug>/src/components/sections/` and
+`src/styles/global.css` to the direction. Replace or remove sections freely, add only what the facts can
+fill, and keep it one long page unless the facts fill more. Every fact on the page comes from `site.json`.
+Remove every `data-starter` attribute as you finish each section.
+
+Then run `node scripts/check-site.mjs <slug>`. Fix everything it lists and run it again until it ends with
+`✓ All checks passed (demo mode)`.
+
+## 8. Look at it
+
+1. Run `node scripts/screenshot.mjs <slug>`. Open both pictures it saves (1440 wide and 390 wide) and look at
+   them closely. Fix what's off, then run `check-site` and `screenshot` again.
+2. Do a polish pass with the impeccable skill (its `polish` command) on the site folder, then run
+   `node scripts/check-site.mjs <slug>` again.
+3. Run `node scripts/screenshot.mjs <slug> --open` to show him the pictures.
+
+## 9. Put it live
+
+1. Run `node scripts/deploy-site.mjs <slug>`.
+2. Only when it prints `LIVE <url>`, tell him "It's live: <url>". Before that line, never say live. On a `✖`
+   line, relay it with its next step.
+3. Save it: `node scripts/save-site.mjs <slug> "First demo"`.
+
+Tell him he can show the owner the link. When an owner says yes, his next step is `/handoff <business>`.
+
+## 10. Change rounds
+
+When he asks for changes to a site that exists:
+
+1. Make the edits in `workspace/sites/<slug>/`. The fact rule still holds. Something the owner told him
+   counts as sourced: add it to FACTS.md as "Told by the owner on <date>", and take it off Ask the owner.
+2. `node scripts/check-site.mjs <slug>` until it passes.
+3. `node scripts/screenshot.mjs <slug>` and look at both pictures.
+4. `node scripts/deploy-site.mjs <slug>`, and say live only after its `LIVE` line.
+5. `node scripts/save-site.mjs <slug> "<what changed, in a few words>"`.
