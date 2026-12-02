@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import { deepEqual, equal, match, ok, throws } from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { design, launchSpec, launcherPath } from '../scripts/design.mjs';
@@ -51,7 +52,7 @@ test('launchSpec refuses an argument cmd would not pass through intact', () => {
 });
 
 test('design runs the launcher with the site folder as its working folder and returns its exit code', async () => {
-  const sitesDir = mkdtempSync(join(tmpdir(), 'lsk design-'));
+  const sitesDir = await mkdtemp(join(tmpdir(), 'lsk design-'));
   try {
     const { spawn, calls } = fakeSpawn(3);
     const code = await design({ slug: 'bobs-lawn-care', args: ['concept-seed', '--scope', 'direction'], sitesDir, spawn, platform: 'linux', root: ROOT });
@@ -60,7 +61,7 @@ test('design runs the launcher with the site folder as its working folder and re
     equal(calls[0].options.cwd, join(sitesDir, 'bobs-lawn-care'));
     deepEqual(calls[0].args, ['concept-seed', '--scope', 'direction']);
   } finally {
-    rmSync(sitesDir, { recursive: true, force: true });
+    await rm(sitesDir, { recursive: true, force: true });
   }
 });
 
@@ -80,8 +81,8 @@ function runCli(args, ws) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, LSK_WORKSPACE: ws } });
 }
 
-test('the CLI explains a bad slug, a missing site and a missing command, and exits 1', () => {
-  const ws = mkdtempSync(join(tmpdir(), 'lsk design-ws-'));
+test('the CLI explains a bad slug, a missing site and a missing command, and exits 1', async () => {
+  const ws = await mkdtemp(join(tmpdir(), 'lsk design-ws-'));
   try {
     let r = runCli(['Bad Name', 'context'], ws);
     equal(r.status, 1);
@@ -97,6 +98,6 @@ test('the CLI explains a bad slug, a missing site and a missing command, and exi
     equal(r.status, 1);
     match(r.stderr, /→ Run it like: node scripts\/design\.mjs/);
   } finally {
-    rmSync(ws, { recursive: true, force: true });
+    await rm(ws, { recursive: true, force: true });
   }
 });

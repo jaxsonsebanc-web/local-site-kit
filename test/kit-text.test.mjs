@@ -475,3 +475,15 @@ test('/build-site leaves the Street View entry of raw.images off the photos, and
   ok(/except one whose `title` is "Street View & 360°"/.test(step5), 'step 5 leaves out the Street View entry by its title');
   ok(/under 300 px wide/.test(step5), 'step 5 says get-photos skips small photos');
 });
+
+test("no kit file uses node:fs's synchronous rm, which silently skips non-ASCII paths on Windows", () => {
+  // On Node 25 for Windows it does nothing on a path like "lsk tést-", with no error. The name is built from two
+  // parts so this file never names it, and only a call or an import counts: the notes that warn about it stay.
+  const name = 'rm' + 'Sync';
+  const use = new RegExp(`\\b${name}\\s*\\(|\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"](node:)?fs['"]`);
+  const code = kitFiles().filter((f) => /\.[cm]?js$/.test(f));
+  ok(code.length > 20, `expected the kit's scripts and tests, found ${code.length}`);
+  for (const file of code) {
+    ok(!use.test(textOf(file) ?? ''), `${file} uses ${name}: delete with unlinkSync, rmdirSync or await rm from node:fs/promises`);
+  }
+});
