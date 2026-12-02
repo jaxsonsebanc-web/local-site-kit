@@ -63,8 +63,9 @@ A listing with no website on Google Maps may still have one. Check each candidat
      includes a search where no result mentions the business at all: that's still `confirmed_no_site`.
      Facebook, Instagram, Yelp, Nextdoor, Angi, BBB and other directory or social pages are not a website.
    - `unsure`: only these three: the search failed, the search came back with no results, or a result may
-     be the business's own website and you can't tell whether it is. A failed search is never
-     `confirmed_no_site`.
+     be the business's own website and you can't tell whether it is. For example, a result whose domain
+     matches the business's name but shows no town or phone is `unsure`, not `confirmed_no_site`. A failed
+     search is never `confirmed_no_site`.
 4. Write the batch with the Write tool to `workspace/leads/<run>/batch-<n>.json` (`n` = 1, 2, 3…), one entry
    per business, with the evidence: what you searched and what decided it, with the link.
    ```json

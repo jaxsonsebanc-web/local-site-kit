@@ -498,6 +498,16 @@ test('/find-leads counts a search that worked but never mentions the business as
   ok(/failed/.test(unsure) && /no results/.test(unsure) && /can't tell whether/.test(unsure), 'unsure is only a failed or empty search, or a possible own site');
 });
 
+test('/find-leads settles a name-matching domain with no town or phone as unsure, by naming it as the example', () => {
+  // By the bold "counts only if" rule it doesn't count, so it read as confirmed_no_site; it may still be his own site.
+  const text = textOf('.claude/skills/find-leads/SKILL.md');
+  const unsure = /^ {3}- `unsure`:[\s\S]*?(?=^\d\.)/m.exec(text)?.[0].replace(/\s+/g, ' ') ?? '';
+  ok(
+    /a result whose domain matches the business's name but shows no town or phone is `unsure`, not `confirmed_no_site`/.test(unsure),
+    'the unsure bullet names the name-matching domain with no town or phone as its example',
+  );
+});
+
 test('/build-site leaves the Street View entry of raw.images off the photos, and expects small photos skipped', () => {
   // A real listing's raw.images was [{"title":"All",…},{"title":"Street View & 360°",…}]; Task 12 put the second on a demo.
   const text = textOf('.claude/skills/build-site/SKILL.md');
