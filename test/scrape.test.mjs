@@ -2,11 +2,11 @@ import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { buildQueries, etaMinutes, parseInputId, scraperArgs } from '../scripts/lib/queries.mjs';
 import { run } from '../scripts/lib/run.mjs';
 import { tradeLabels } from '../scripts/lib/scraper.mjs';
-import { plural } from '../scripts/scrape.mjs';
+import { plural, shown } from '../scripts/scrape.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'scripts', 'scrape.mjs');
 const FAKE = join(import.meta.dirname, 'fixtures', 'fake-scraper.mjs');
@@ -275,5 +275,22 @@ test('8 nearby towns are accepted', async () => {
     const r = await scrape(ws, ['--trades', 'tree service', '--nearby', 'A, IN; B, IN; C, IN; D, IN; E, IN; F, IN; G, IN; H, IN']);
     equal(r.code, 0, r.stderr);
     ok(r.stdout.includes('Searching 9 towns × 1 trade (9 searches). This takes about 2 minutes.'), r.stdout);
+  });
+});
+
+test('shown gives a path inside the kit relative to it, with forward slashes; one outside in full', () => {
+  const root = join(tmpdir(), 'kit');
+  equal(shown(join(root, 'workspace', 'leads', '2026-12-02-delphi', 'raw.csv'), root), 'workspace/leads/2026-12-02-delphi/raw.csv');
+  const outside = join(tmpdir(), 'elsewhere', 'raw.csv');
+  equal(shown(outside, root), outside.split(sep).join('/'));
+});
+
+test('scrape ends with the filter-leads command for its own run folder, in forward slashes', async () => {
+  await withWorkspace(CONFIG, async (ws) => {
+    const r = await scrape(ws, ['--town', 'Delphi, IN', '--trades', 'tree service']);
+    equal(r.code, 0, r.stderr);
+    const dir = (await onlyRunDir(ws)).split(sep).join('/');
+    ok(r.stdout.includes(`✓ 3 places saved to ${dir}/raw.csv`), r.stdout);
+    ok(r.stdout.trimEnd().endsWith(`Next: node scripts/filter-leads.mjs ${dir}`), r.stdout);
   });
 });

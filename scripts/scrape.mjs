@@ -2,7 +2,7 @@
 // Usage: node scripts/scrape.mjs [--town "<Town, ST>"] [--nearby "<Town, ST>; <Town, ST>"] [--trades "a,b"] [--depth 1]
 // Searches Google Maps for each trade in each town and saves the results as raw.csv in a new folder under leads/.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, isAbsolute, join, relative } from 'node:path';
+import { basename, isAbsolute, join, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { configProblems, parseTownState, readConfig } from './lib/config.mjs';
 import { localDate } from './lib/dates.mjs';
@@ -25,10 +25,13 @@ export function plural(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** A path for the friend to read: relative to the kit when it is inside it, otherwise in full. */
-function shown(path) {
-  const rel = relative(ROOT, path);
-  return rel.startsWith('..') || isAbsolute(rel) ? path : rel;
+/**
+ * A path for the friend to read: relative to the kit when it is inside it, otherwise in full. Always with forward
+ * slashes, the form the skills write (workspace/leads/<run>): Git Bash drops the backslashes of an unquoted path.
+ */
+export function shown(path, root = ROOT) {
+  const rel = relative(root, path);
+  return (rel.startsWith('..') || isAbsolute(rel) ? path : rel).split(sep).join('/');
 }
 
 function parseTowns(text) {
@@ -179,7 +182,7 @@ async function main() {
 
   saveRun({ status: 'done', rows });
   console.log(`✓ ${plural(rows, 'place')} saved to ${shown(resultsPath)}`);
-  console.log('Next: node scripts/filter-leads.mjs');
+  console.log(`Next: node scripts/filter-leads.mjs ${shown(runDir)}`);
 }
 
 // Run only when this file is executed directly, so tests can import it.
