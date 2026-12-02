@@ -2,7 +2,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dirname, '..', '..');
-export const WORKSPACE = process.env.LSK_WORKSPACE ?? join(ROOT, 'workspace');
+// An empty LSK_WORKSPACE counts as unset; a relative one is made absolute once, here.
+export const WORKSPACE = process.env.LSK_WORKSPACE ? resolve(process.env.LSK_WORKSPACE) : join(ROOT, 'workspace');
 // The scraper binary lives with the kit, so BIN_DIR never follows LSK_WORKSPACE.
 export const BIN_DIR = join(ROOT, 'workspace', 'bin');
 export const LEADS_DIR = join(WORKSPACE, 'leads');

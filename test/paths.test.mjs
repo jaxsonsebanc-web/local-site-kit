@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { equal, ok } from 'node:assert/strict';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import * as paths from '../scripts/lib/paths.mjs';
@@ -43,7 +43,7 @@ test('latestRunDir picks the newest createdAt, not the newest name', async () =>
 });
 
 test('default paths sit under the workspace and BIN_DIR does not move', () => {
-  equal(paths.WORKSPACE, process.env.LSK_WORKSPACE ?? join(paths.ROOT, 'workspace'));
+  equal(paths.WORKSPACE, process.env.LSK_WORKSPACE ? resolve(process.env.LSK_WORKSPACE) : join(paths.ROOT, 'workspace'));
   equal(paths.BIN_DIR, join(paths.ROOT, 'workspace', 'bin'));
   equal(paths.scraperPath(), join(paths.BIN_DIR, 'google-maps-scraper.exe'));
   equal(paths.CONFIG_PATH, join(paths.WORKSPACE, 'config.json'));
@@ -53,6 +53,25 @@ test('default paths sit under the workspace and BIN_DIR does not move', () => {
   equal(paths.SKIP_LIST_PATH, join(paths.WORKSPACE, 'skip-list.csv'));
   equal(paths.SITES_INDEX, join(paths.SITES_DIR, 'index.csv'));
   equal(paths.WRANGLER_SCRATCH, join(paths.WORKSPACE, '.wrangler-scratch'));
+});
+
+test('an empty LSK_WORKSPACE is ignored and a relative one is made absolute', async () => {
+  const tmp = await mkdtemp(join(tmpdir(), 'lsk tést-'));
+  try {
+    const url = pathToFileURL(resolve(import.meta.dirname, '../scripts/lib/paths.mjs')).href;
+    const code = `import(${JSON.stringify(url)}).then(m=>console.log(JSON.stringify({w:m.WORKSPACE,r:m.ROOT,cwd:process.cwd()})))`;
+    let r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', cwd: tmp, env: { ...process.env, LSK_WORKSPACE: '' } });
+    equal(r.status, 0, r.stderr);
+    let o = JSON.parse(r.stdout);
+    equal(o.w, join(o.r, 'workspace'));
+    r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', cwd: tmp, env: { ...process.env, LSK_WORKSPACE: 'my ws' } });
+    equal(r.status, 0, r.stderr);
+    o = JSON.parse(r.stdout);
+    ok(isAbsolute(o.w));
+    equal(o.w, join(o.cwd, 'my ws'));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 });
 
 test('LSK_WORKSPACE moves everything except BIN_DIR', async () => {
