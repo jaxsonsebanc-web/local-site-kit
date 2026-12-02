@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { equal, deepEqual, ok } from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile, copyFile } from 'node:fs/promises';
+import { symlinkSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -230,5 +231,40 @@ test('the check CLI runs with no node_modules and reports pass and fail', async 
     ok(fail.stderr.includes('✖ site.json needs the business name and phone'), fail.stderr);
     ok(/^→ /m.test(fail.stderr), fail.stderr);
     ok(!/\n\s+at /.test(fail.stderr), 'no stack trace');
+  });
+});
+
+test('the check CLI still runs when started through a junction', async () => {
+  const { _headers, ...failing } = DEMO_FILES;
+  await withDist(failing, async (dist, dir) => {
+    await mkdir(join(dir, 'scripts'));
+    await copyFile(checkMjs, join(dir, 'scripts', 'check.mjs'));
+    await writeFile(join(dir, 'site.json'), JSON.stringify({ ...DEMO_SITE, phone: '' }));
+    const holder = await mkdtemp(join(tmpdir(), 'lsk tést-'));
+    const link = join(holder, 'site');
+    try {
+      symlinkSync(dir, link, 'junction');
+      const viaLink = join(link, 'scripts', 'check.mjs');
+
+      const fail = spawnSync(process.execPath, [viaLink], { encoding: 'utf8' });
+      equal(fail.status, 1, `exit ${fail.status}, stdout ${JSON.stringify(fail.stdout)}, stderr ${JSON.stringify(fail.stderr)}`);
+      ok(fail.stderr.includes('✖ site.json needs the business name and phone'), fail.stderr);
+      ok(fail.stderr.includes('✖ Demo must send X-Robots-Tag: noindex (_headers)'), fail.stderr);
+      ok(/^→ /m.test(fail.stderr), fail.stderr);
+
+      await writeFile(join(dist, '_headers'), _headers);
+      await writeFile(join(dir, 'site.json'), JSON.stringify(DEMO_SITE));
+      const pass = spawnSync(process.execPath, [viaLink], { encoding: 'utf8' });
+      equal(pass.status, 0, pass.stderr);
+      equal(pass.stdout.trim(), '✓ All checks passed (demo mode)');
+    } finally {
+      // Remove the junction itself first, so cleanup never reaches through it.
+      try {
+        unlinkSync(link);
+      } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+      }
+      await rm(holder, { recursive: true, force: true });
+    }
   });
 });

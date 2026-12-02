@@ -1,7 +1,7 @@
 // `npm run check` builds the site, then runs this over dist/ against site.json.
 // Pure Node on purpose: the kit's tests import this file with no node_modules installed.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FILE_CAP_KB = 600;
@@ -207,8 +207,8 @@ function main() {
   process.exitCode = 1;
 }
 
-const runDirectly = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
-if (runDirectly) {
+// Run only when this file is executed directly (also through a junction or subst drive), so tests can import it.
+if (import.meta.main) {
   try {
     main();
   } catch (e) {
