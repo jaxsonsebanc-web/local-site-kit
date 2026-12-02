@@ -6,19 +6,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { design, launchSpec, launcherPath } from '../scripts/design.mjs';
+import { UNSAFE_NEXT, afterRun, design, launchSpec, launcherPath } from '../scripts/design.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const CLI = join(ROOT, 'scripts', 'design.mjs');
 const SCRIPTS = join(ROOT, '.claude', 'skills', 'impeccable', 'scripts');
 
-/** Records what design() asks to start, and ends the fake child with the given exit code. */
-function fakeSpawn(code) {
+/** Records what design() asks to start, and ends the fake child with the given exit code (or signal). */
+function fakeSpawn(code, signal = null) {
   const calls = [];
   const spawn = (file, args, options) => {
     calls.push({ file, args, options });
     const child = new EventEmitter();
-    setImmediate(() => child.emit('close', code));
+    setImmediate(() => child.emit('close', code, signal));
     return child;
   };
   return { spawn, calls };
@@ -64,6 +64,33 @@ test('design runs the launcher with the site folder as its working folder and re
   } finally {
     await rm(sitesDir, { recursive: true, force: true });
   }
+});
+
+test('design resolves null, not -1, when a signal stops the command', async () => {
+  const sitesDir = await mkdtemp(join(tmpdir(), 'lsk design-'));
+  try {
+    const { spawn } = fakeSpawn(null, 'SIGTERM');
+    equal(await design({ slug: 'bobs-lawn-care', args: ['context'], sitesDir, spawn, platform: 'linux', root: ROOT }), null);
+  } finally {
+    await rm(sitesDir, { recursive: true, force: true });
+  }
+});
+
+test('afterRun: a start failure and a stopped command are problems, a non-zero code gets one next step and passes through', () => {
+  match(afterRun(-1).problem.join(' '), /would not start/);
+  const stopped = afterRun(null).problem.join(' ');
+  ok(!/would not start/.test(stopped), stopped);
+  match(stopped, /stopped/);
+  const two = afterRun(2);
+  equal(two.exitCode, 2);
+  equal(two.problem, undefined);
+  match(two.next, /^→ [^\n]+$/);
+  match(two.next, /\b2\b/);
+  deepEqual(afterRun(0), { exitCode: 0 });
+});
+
+test('the next step after a refused argument names every kind cmd refuses', () => {
+  for (const kind of [/quotes/, /%/, /line breaks/, /\\/]) match(UNSAFE_NEXT, kind);
 });
 
 test('design refuses a bad slug before starting anything', async () => {

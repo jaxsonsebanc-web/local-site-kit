@@ -5,7 +5,7 @@
 // run straight from the kit folder they miss the site; this runs them in it, with no cd and no "..".
 // Prints whatever impeccable prints and ends with its exit code.
 import { spawn as nodeSpawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, SITES_DIR } from './lib/paths.mjs';
 import { fail } from './lib/run.mjs';
@@ -35,15 +35,33 @@ export function launchSpec({ platform = process.platform, launcher, args, cwd, c
   return { file: comspec, args: ['/d', '/v:off', '/s', '/c', `"${line}"`], options: { cwd, stdio, windowsVerbatimArguments: true, windowsHide: true } };
 }
 
-/** Runs one impeccable command in the site's folder. Resolves to its exit code. Throws on a bad slug. */
+/**
+ * Runs one impeccable command in the site's folder. Resolves to its exit code, null when a signal stopped it,
+ * or -1 when it would not start. Throws on a bad slug.
+ */
 export function design({ slug, args, sitesDir = SITES_DIR, spawn = nodeSpawn, platform = process.platform, root = ROOT }) {
   const cwd = siteDir(slug, sitesDir);
   const spec = launchSpec({ platform, launcher: launcherPath(platform, root), args, cwd });
   return new Promise((resolve) => {
     const child = spawn(spec.file, spec.args, spec.options);
     child.on('error', () => resolve(-1));
-    child.on('close', (code) => resolve(code ?? -1));
+    child.on('close', (code) => resolve(code));
   });
+}
+
+/** The next step when launchSpec refuses an argument: it names every kind it refuses. */
+export const UNSAFE_NEXT = 'Write that part without quotes, % signs or line breaks, and not ending in a \\, or ask your partner.';
+
+/**
+ * What to say once the command is over. -1 (it would not start) and null (a signal stopped it) are problems.
+ * Any other non-zero code is impeccable's own answer (detect ends with 2 when it finds something), so it passes
+ * through with one next step and no ✖.
+ */
+export function afterRun(code) {
+  if (code === -1) return { problem: ['The design skill would not start.', 'Run node scripts/get-impeccable.mjs, then try again.'] };
+  if (code === null) return { problem: ['The design command was stopped before it finished.', 'Run the same command again. If it stops again, ask your partner.'] };
+  if (code !== 0) return { next: `→ The design skill ended with code ${code}: read what it printed above and do what it says, unless /build-site says otherwise.`, exitCode: code };
+  return { exitCode: 0 };
 }
 
 async function main() {
@@ -55,10 +73,12 @@ async function main() {
   try {
     code = await design({ slug, args });
   } catch (err) {
-    return fail(err.message, 'Write that part without quotes or % signs, or ask your partner.');
+    return fail(err.message, UNSAFE_NEXT);
   }
-  if (code === -1) return fail('The design skill would not start.', 'Run node scripts/get-impeccable.mjs, then try again.');
-  process.exitCode = code;
+  const after = afterRun(code);
+  if (after.problem) return fail(...after.problem);
+  if (after.next) writeSync(2, `${after.next}\n`);
+  process.exitCode = after.exitCode;
 }
 
 // Run only when this file is executed directly, so tests can import it.
