@@ -281,3 +281,13 @@ test('/update skips every ORIG_HEAD command when the pull changed nothing', () =
   ok(before.includes('"Already up to date."'), 'step 3 names the up-to-date case before its first ORIG_HEAD command');
   ok(/skip this whole step/i.test(before), 'step 3 skips the whole step (log and diff) in that case');
 });
+
+test('/find-leads more filters the latest search first when it has no candidates.csv yet', () => {
+  // The map search marks a run "done" before filter-leads makes its candidates.csv, and a session can end in
+  // between, so `more` can land on a search nobody filtered.
+  const text = textOf('.claude/skills/find-leads/SKILL.md');
+  const more = /^- \*\*`more`\*\*:[\s\S]*?(?=^- \*\*)/m.exec(text)?.[0];
+  ok(more, 'the skill has a `more` bullet');
+  ok(more.includes('candidates.csv'), 'the `more` bullet checks the search for candidates.csv');
+  ok(/step 3[\s\S]*step 4/.test(more), 'the `more` bullet does step 3 (the filter) before step 4 when it is missing');
+});

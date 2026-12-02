@@ -13,9 +13,10 @@ folder name under `workspace/leads/`, like `2026-12-01-delphi`.
 
 ## 1. Choose the places
 
-- **`more`**: skip to step 4 and keep checking the latest search. The latest search is the folder under
-  `workspace/leads/` whose `run.json` has `"status": "done"` and the newest `createdAt`. Read those `run.json`
-  files to find it. Number new batch files after the ones already in that folder.
+- **`more`**: keep checking the latest search. The latest search is the folder under `workspace/leads/` whose
+  `run.json` has `"status": "done"` and the newest `createdAt`. Read those `run.json` files to find it. If that
+  folder has no `candidates.csv`, its search was never filtered: do step 3 on it first, then step 4. Otherwise
+  skip to step 4. Number new batch files after the ones already in that folder.
 - **Nothing**: search his home town from `workspace/config.json`. If it has no `homeTown`, tell him to run
   `/setup` first and stop.
 - **A town and state** (like `Kokomo IN`): search that town instead.
