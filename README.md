@@ -1,0 +1,57 @@
+# local-site-kit
+
+For a computer with **Windows 10 or 11**. Four steps, then Claude does the rest.
+
+## 1. Get Claude Pro
+
+Claude Code needs a paid Claude plan; the free plan doesn't include it. Pick **Pro** on the plans page:
+https://claude.com/pricing (check the page for the current price). Step-by-step help is in
+[docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+
+## 2. Install Claude Code
+
+1. Click **Start**, type *PowerShell*, and press Enter. A window with a blinking cursor opens.
+2. Paste this line into it and press Enter:
+
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+
+3. When it's done, close the window and open PowerShell again the same way.
+
+Never used a window like this? The official terminal guide walks through it:
+https://code.claude.com/docs/en/terminal-guide#windows
+
+## 3. Start Claude and log in
+
+Type `claude` and press Enter. Answer its first questions, and when it asks how to log in, choose your Claude
+account (the one with Pro). A browser window opens: log in there, then come back to PowerShell. If Claude asks
+whether you trust this folder, choose Yes.
+
+## 4. Paste one prompt
+
+Paste this into Claude and press Enter:
+
+```text
+Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit — clone it into a folder named local-site-kit in my home folder (install Git first if I don't have it), then open SETUP.md in it and follow it exactly.
+```
+
+Claude installs what's missing, then tells you how to restart it inside the kit folder. After the restart,
+type `/setup`.
+
+## What the kit does
+
+- `/find-leads` searches the map around your town for local businesses that have no website, and makes you a
+  call sheet.
+- `/build-site <business>` builds that business a demo website and puts it live, hidden from search engines,
+  so you can show the owner on a call.
+- `/handoff <business>` sends a site to your partner when an owner says yes. Your partner handles prices,
+  contracts and everything after a yes.
+
+## More help
+
+- [docs/ACCOUNTS.md](docs/ACCOUNTS.md): the three accounts you need and how to make them.
+- [docs/PERMISSIONS.md](docs/PERMISSIONS.md): what Claude's "allow this?" questions mean, and when to say No.
+- [docs/CALLING-RULES.md](docs/CALLING-RULES.md): when and how you may call a business. Read it before your
+  first call.
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): what to do when something fails.

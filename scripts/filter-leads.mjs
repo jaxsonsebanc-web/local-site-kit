@@ -45,7 +45,7 @@ function readData(name) {
   } catch {
     // reported below
   }
-  return fail(`The kit's ${name} list could not be read.`, 'Ask Claude to run /doctor.');
+  return fail(`The kit's ${name} list could not be read.`, 'Run: npm run doctor');
 }
 
 /** phone,name,town rows the friend asked never to see again. A missing file means an empty list. */

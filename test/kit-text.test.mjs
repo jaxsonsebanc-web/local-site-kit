@@ -1,6 +1,6 @@
-// The agent-facing text: .claude/settings.json, CLAUDE.md and the five skills.
-// These are what the friend's Claude reads, so the tests hold them to the kit's rules:
-// a narrow allow list, commands that match it, scripts that exist, and nothing personal.
+// The agent-facing text: .claude/settings.json, CLAUDE.md, the five skills, and the README, SETUP and docs/ he and
+// his Claude read. The tests hold them to the kit's rules: a narrow allow list, commands that match it, scripts,
+// docs and anchors that exist, and nothing personal.
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -109,12 +109,22 @@ function matchesRule(command, rule) {
 
 const COMMAND_START = /^(node|npm|npx|git|gh|\.claude\/skills\/impeccable\/scripts\/impeccable)\s/;
 
+/** The text without fenced code blocks: what he pastes into his own window lives there, not in inline backticks. */
+function withoutFences(text) {
+  return text.replace(/^[ \t]*```[\s\S]*?^[ \t]*```[ \t]*$/gm, '');
+}
+
 test('every command the kit text tells Claude to run matches an allow rule as written', () => {
   const rules = settings().permissions.allow.filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1));
-  const files = kitFiles().filter((f) => f === 'CLAUDE.md' || /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f));
+  // TROUBLESHOOTING.md is in: CLAUDE.md sends Claude there when something fails. SETUP.md is not: it runs before
+  // the kit's allow list applies.
+  const files = kitFiles().filter(
+    (f) => f === 'CLAUDE.md' || f === 'docs/TROUBLESHOOTING.md' || /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f),
+  );
+  ok(files.includes('docs/TROUBLESHOOTING.md'), 'docs/TROUBLESHOOTING.md is missing');
   let seen = 0;
   for (const file of files) {
-    for (const [, span] of textOf(file).matchAll(/`([^`\n]+)`/g)) {
+    for (const [, span] of withoutFences(textOf(file)).matchAll(/`([^`\n]+)`/g)) {
       const command = span.trim();
       if (!COMMAND_START.test(command)) continue;
       seen++;
@@ -138,5 +148,109 @@ test('no kit file names the owner, his emails or a machine path', () => {
 test('the kit text has no wikilinks', () => {
   for (const file of agentTextFiles()) {
     ok(!textOf(file).includes('[['), `${file} contains a wikilink`);
+  }
+});
+
+const DOCS = ['README.md', 'SETUP.md', 'docs/ACCOUNTS.md', 'docs/PERMISSIONS.md', 'docs/CALLING-RULES.md', 'docs/TROUBLESHOOTING.md'];
+
+test('the human docs exist and fall under the agent-text checks', () => {
+  const files = agentTextFiles();
+  for (const doc of DOCS) ok(files.includes(doc), `${doc} is missing`);
+});
+
+test('no kit file tells anyone to run Claude Code\'s own /doctor (the kit\'s check-up is npm run doctor)', () => {
+  // scripts/doctor.mjs and lib/doctor.mjs are file names, not the command: a slash after a word, dot or dash is a path.
+  const command = /(^|[^\w./-])\/doctor\b/m;
+  ok(command.test('Ask Claude to run /doctor.') && !command.test('node scripts/doctor.mjs lib/doctor.mjs'), 'the pattern bites');
+  for (const file of kitFiles()) {
+    if (file === 'test/kit-text.test.mjs') continue;
+    const text = textOf(file);
+    if (text === null) continue;
+    const hit = command.exec(text);
+    ok(!hit, `${file} names /doctor as a command: "${text.slice(Math.max(0, hit?.index - 30), hit?.index + 12)}"`);
+  }
+});
+
+/** GitHub's anchor for a markdown heading: lowercase, punctuation dropped, spaces to dashes. */
+function headingSlug(heading) {
+  return heading.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+}
+
+const ANCHORS = ['map-search', 'cloudflare-login', 'github-login', 'npm-errors', 'command-not-found', 'usage-limits'];
+
+test('every TROUBLESHOOTING.md#anchor the kit cites is a heading there, and all six exist', () => {
+  const doc = textOf('docs/TROUBLESHOOTING.md');
+  const slugs = new Set([...withoutFences(doc).matchAll(/^##\s+(.+)$/gm)].map(([, h]) => headingSlug(h)));
+  for (const anchor of ANCHORS) ok(slugs.has(anchor), `docs/TROUBLESHOOTING.md has no "## " heading for #${anchor}`);
+  let cited = 0;
+  for (const file of kitFiles()) {
+    if (file === 'test/kit-text.test.mjs') continue; // its own test names say "TROUBLESHOOTING.md#anchor"
+    const text = textOf(file);
+    if (text === null) continue;
+    for (const [, anchor] of text.matchAll(/TROUBLESHOOTING\.md#([\w-]+)/g)) {
+      cited++;
+      ok(slugs.has(anchor), `${file} cites TROUBLESHOOTING.md#${anchor}, which is no heading there`);
+    }
+  }
+  ok(cited >= 4, `expected the scripts and skills to cite TROUBLESHOOTING.md anchors, found ${cited}`);
+});
+
+test('every docs/<NAME>.md the kit names exists', () => {
+  let named = 0;
+  for (const file of kitFiles()) {
+    const text = textOf(file);
+    if (text === null) continue;
+    for (const [, name] of text.matchAll(/\bdocs\/([\w-]+)\.md\b/g)) {
+      named++;
+      ok(existsSync(join(ROOT, 'docs', `${name}.md`)), `${file} names docs/${name}.md, which does not exist`);
+    }
+  }
+  ok(named > 0, 'expected the kit to name its docs');
+});
+
+test('PERMISSIONS.md explains every allow rule in settings.json', () => {
+  const doc = textOf('docs/PERMISSIONS.md');
+  for (const rule of settings().permissions.allow) {
+    const inner = /^\w+\((.*)\)$/.exec(rule)?.[1];
+    const text = inner === undefined ? rule : inner.split('*')[0].trim();
+    ok(doc.includes(text), `docs/PERMISSIONS.md does not mention "${text}" (from ${rule})`);
+  }
+});
+
+test('the docs carry the exact wording the plan fixes', () => {
+  const readme = textOf('README.md');
+  ok(readme.includes('Windows 10 or 11'), 'README says "Windows 10 or 11" up top');
+  ok(readme.indexOf('Windows 10 or 11') < readme.indexOf('## '), 'README says "Windows 10 or 11" before its first section');
+  ok(readme.includes('irm https://claude.ai/install.ps1 | iex'), 'README has the Claude Code install line');
+  ok(readme.includes('https://code.claude.com/docs/en/terminal-guide#windows'), 'README links the terminal guide');
+  ok(
+    readme.includes(
+      'Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit — clone it into a folder named local-site-kit in my home folder (install Git first if I don\'t have it), then open SETUP.md in it and follow it exactly.',
+    ),
+    'README has the step-4 prompt word for word',
+  );
+  const setup = textOf('SETUP.md');
+  ok(setup.includes('This kit runs on Windows only.'), 'SETUP.md stops on other systems');
+  for (const id of ['Git.Git', 'OpenJS.NodeJS.LTS', 'GitHub.cli']) {
+    ok(setup.includes(`winget install --id ${id} -e --accept-source-agreements --accept-package-agreements`), `SETUP.md installs ${id}`);
+  }
+  ok(setup.includes('& "$env:ProgramFiles\\Git\\cmd\\git.exe"'), 'SETUP.md has the full git.exe path');
+  ok(setup.includes('cd "$HOME\\local-site-kit"; claude'), 'SETUP.md has the restart line');
+  ok(setup.includes('22.23.4'), 'SETUP.md names the Node version doctor checks for');
+  const calling = textOf('docs/CALLING-RULES.md');
+  for (const url of [
+    'https://www.donotcall.gov',
+    'https://www.ftc.gov/business-guidance/resources/complying-telemarketing-sales-rule',
+    'https://www.ftc.gov/business-guidance/resources/qa-telemarketers-sellers-about-dnc-provisions-tsr',
+  ]) {
+    ok(calling.includes(url), `CALLING-RULES.md links ${url}`);
+  }
+  ok(calling.trimEnd().endsWith('This is not legal advice.'), 'CALLING-RULES.md ends with "This is not legal advice."');
+});
+
+test('the docs never mention age', () => {
+  for (const doc of DOCS) {
+    const hit = /\b(age|ages|aged|years old|birthday|birth date|date of birth|minor|minors|under 1[38]|13 or older|18 or older|parent|guardian)\b/i.exec(textOf(doc));
+    ok(!hit, `${doc} mentions "${hit?.[0]}"`);
   }
 });
