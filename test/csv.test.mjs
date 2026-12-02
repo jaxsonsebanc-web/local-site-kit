@@ -10,7 +10,7 @@ test('parseCsv handles quotes, commas, embedded newlines and CRLF', () => {
 });
 
 test('parseCsv strips the BOM', () => {
-  deepEqual(parseCsv('﻿a\n1'), [['a'], ['1']]);
+  deepEqual(parseCsv('\uFEFFa\n1'), [['a'], ['1']]);
 });
 
 test('toCsv quotes only when needed', () => {

@@ -76,7 +76,7 @@ export function toCsv(rows, { bom = false } = {}) {
     })
     .map((line) => line + '\r\n')
     .join('');
-  return (bom ? '﻿' : '') + body;
+  return (bom ? '\uFEFF' : '') + body;
 }
 
 export function readCsvObjects(path) {
