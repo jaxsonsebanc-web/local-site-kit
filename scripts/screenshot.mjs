@@ -48,11 +48,21 @@ async function main() {
   } catch {
     return fail('The browser used for screenshots is not installed.', 'Run /setup again; it installs it.');
   }
-  const server = await serveDir(dist);
-  const shotsDir = join(dir, 'shots');
-  const stamp = shotStamp();
+  const paths = await takeShots({ browser, dist, shotsDir: join(dir, 'shots'), stamp: shotStamp() });
+  for (const p of paths) console.log(`✓ Screenshot: ${p}`);
+  if (values.open) for (const p of paths) await openFile(p);
+}
+
+/**
+ * Serves dist, takes one full-page picture per size into shotsDir, and closes the browser and the server when done.
+ * Resolves to the picture paths. serve is swappable so tests can make it fail.
+ */
+export async function takeShots({ browser, dist, shotsDir, stamp, serve = serveDir }) {
+  let server = null;
   const paths = [];
   try {
+    // Inside the try, so a server that fails to start still closes the browser.
+    server = await serve(dist);
     await mkdir(shotsDir, { recursive: true });
     for (const { width, height } of SIZES) {
       const page = await browser.newPage({ viewport: { width, height } });
@@ -65,11 +75,13 @@ async function main() {
       paths.push(path);
     }
   } finally {
-    await browser.close();
-    await server.close();
+    try {
+      await browser.close();
+    } finally {
+      await server?.close();
+    }
   }
-  for (const p of paths) console.log(`✓ Screenshot: ${p}`);
-  if (values.open) for (const p of paths) await openFile(p);
+  return paths;
 }
 
 // Run only when this file is executed directly, so tests can import it.
