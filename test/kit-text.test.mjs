@@ -471,6 +471,22 @@ test("/build-site step 6 asks him none of impeccable's questions: no init interv
   );
 });
 
+test('/build-site step 6 lists its own directions before the roll, reads ASSIGNED INDEX against them, and offers 3 in chat', () => {
+  // concept-seed's ASSIGNED INDEX numbers a list it never prints: impeccable's new-work-world steps 1-3 build that
+  // list first. Its PRESENTATION block sends the hand to the decision page, which step 6 replaces with 3 chat lines.
+  const text = textOf('.claude/skills/build-site/SKILL.md');
+  const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.')).replace(/\s+/g, ' ');
+  const list = step6.indexOf('`reference/new-work-world.md` steps 1 to 3');
+  const saved = step6.indexOf('`workspace/sites/<slug>/.impeccable/directions.md`');
+  const roll = step6.indexOf('`node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`');
+  const index = step6.indexOf('`ASSIGNED INDEX`');
+  ok(list !== -1 && saved !== -1 && roll !== -1 && index !== -1, 'step 6 names the grounded list, where it goes, the roll and ASSIGNED INDEX');
+  ok(list < saved && saved < roll && roll < index, 'the list is made and written down first, then the roll, then ASSIGNED INDEX');
+  ok(/`ASSIGNED INDEX` is a number in the list you wrote/.test(step6), 'ASSIGNED INDEX is read against that list');
+  ok(/PRESENTATION block \([^)]*`serve-question`\) doesn't apply/.test(step6), "the roll's PRESENTATION block is overridden by name");
+  ok(/`detect` and `first-viewport` are optional/.test(step6), "step 6 says which of impeccable's step 7 checks are optional");
+});
+
 test('/find-leads counts a search that worked but never mentions the business as confirmed, never unsure', () => {
   // Task 12 found the two bullets readable both ways: the strict reading sent 12 of 20 to unsure.
   const text = textOf('.claude/skills/find-leads/SKILL.md');

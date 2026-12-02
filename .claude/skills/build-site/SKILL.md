@@ -111,20 +111,28 @@ instead, with paths relative to the site folder (like `src/pages/index.astro`).
    work"): FACTS.md and PRODUCT.md answer them.
 2. Run `node scripts/design.mjs <slug> context` and read what it prints.
 3. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
-4. Roll the direction: `node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`. Never
-   skip it: the roll is what keeps his demos from all looking alike. Follow what it prints for your own
-   grounded directions and the challengers' verdicts. It assigns one direction.
-5. Offer him 3 directions in chat, one line each (like "Workshop: dark steel, bold condensed type, fast scroll
+4. Before the roll, make your own directions, as impeccable's `reference/new-work-world.md` steps 1 to 3 ask:
+   name the rut, list seven candidates from the customers' world ordered by resonance, and turn each into a
+   complete direction. Write them, numbered in that order, in `workspace/sites/<slug>/.impeccable/directions.md`.
+5. Roll the direction: `node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`. Never
+   skip it: the roll is what keeps his demos from all looking alike. Its `ASSIGNED INDEX` is a number in the
+   list you wrote in 4: that direction is the assigned one. Weigh the challengers it deals as it says
+   (new-work-world step 4). Its PRESENTATION block (the decision page, `serve-question`) doesn't apply here:
+   the next item takes its place.
+6. Offer him 3 directions in chat, one line each (like "Workshop: dark steel, bold condensed type, fast scroll
    reveals"): the assigned one first, then two more from the roll. He can say "you pick": that takes the
    assigned one.
-6. Write the direction contract yourself: put its text in `workspace/sites/<slug>/.impeccable/brief.md`, then
+7. Write the direction contract yourself: put its text in `workspace/sites/<slug>/.impeccable/brief.md`, then
    run `node scripts/design.mjs <slug> surface-brief write src/pages/index.astro .impeccable/brief.md`.
-7. Write `workspace/sites/<slug>/DESIGN.md` yourself: the chosen direction's colours (as tokens), type,
+8. Write `workspace/sites/<slug>/DESIGN.md` yourself: the chosen direction's colours (as tokens), type,
    composition, motion and rules.
 
 What this short form leaves out, and why: impeccable's decision page (`serve-question`), comps and image
 generation, and its finish-reviewer and documenter subagents. They need him at a browser page, or they spend
-his Pro usage. The 3 lines in chat, and the contract and DESIGN.md you write, take their place.
+his Pro usage. The 3 lines in chat, and the contract and DESIGN.md you write, take their place. Of the checks
+in impeccable's new-work step 7 ("Inspect and finish"), `detect` and `first-viewport` are optional, and
+`first-viewport` needs a running page, so skip it. The checks that must pass are the kit's own: `check-site`
+in step 7 below and `screenshot` in step 8.
 
 Impeccable's output can end with a sentence to show him about "setup issues" and `/impeccable doctor`, or with
 advice to turn on its design hook. Don't show him either one, and don't act on them.
