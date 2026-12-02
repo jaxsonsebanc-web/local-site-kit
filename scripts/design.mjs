@@ -22,7 +22,8 @@ export function launcherPath(platform = process.platform, root = ROOT) {
 /**
  * What to start. Node can't start a .cmd file without cmd, so on Windows each argument is quoted for cmd, which
  * passes it to impeccable whole, spaces included. A quote, a %, a line break or a trailing backslash would not
- * pass through intact, so those throw.
+ * pass through intact, so those throw. /v:off keeps a ! literal even where the registry turns cmd's delayed
+ * expansion on: /d skips AutoRun commands but not that setting.
  */
 export function launchSpec({ platform = process.platform, launcher, args, cwd, comspec = process.env.ComSpec || 'cmd.exe' }) {
   const stdio = ['ignore', 'inherit', 'inherit'];
@@ -31,7 +32,7 @@ export function launchSpec({ platform = process.platform, launcher, args, cwd, c
     if (/["%\r\n]/.test(a) || a.endsWith('\\')) throw new Error(`The design skill can't pass ${JSON.stringify(a)} through Windows.`);
   }
   const line = [launcher, ...args].map((a) => `"${a}"`).join(' ');
-  return { file: comspec, args: ['/d', '/s', '/c', `"${line}"`], options: { cwd, stdio, windowsVerbatimArguments: true, windowsHide: true } };
+  return { file: comspec, args: ['/d', '/v:off', '/s', '/c', `"${line}"`], options: { cwd, stdio, windowsVerbatimArguments: true, windowsHide: true } };
 }
 
 /** Runs one impeccable command in the site's folder. Resolves to its exit code. Throws on a bad slug. */

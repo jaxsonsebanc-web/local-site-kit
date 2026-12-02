@@ -33,7 +33,8 @@ test('launchSpec runs the .cmd launcher through cmd with every argument quoted, 
   const launcher = join(SCRIPTS, 'impeccable.cmd');
   const spec = launchSpec({ platform: 'win32', launcher, args: ['font-fetch', 'Alfa Slab One', '--out', 'public/fonts'], cwd: 'C:\\site', comspec: 'cmd.exe' });
   equal(spec.file, 'cmd.exe');
-  deepEqual(spec.args, ['/d', '/s', '/c', `""${launcher}" "font-fetch" "Alfa Slab One" "--out" "public/fonts""`]);
+  // /v:off: a ! stays literal even where the registry turns delayed expansion on, which /d doesn't override.
+  deepEqual(spec.args, ['/d', '/v:off', '/s', '/c', `""${launcher}" "font-fetch" "Alfa Slab One" "--out" "public/fonts""`]);
   equal(spec.options.cwd, 'C:\\site');
   equal(spec.options.windowsVerbatimArguments, true);
 });
