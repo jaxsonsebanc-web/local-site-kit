@@ -269,3 +269,15 @@ test('the docs never mention age', () => {
     ok(!hit, `${doc} mentions "${hit?.[0]}"`);
   }
 });
+
+test('/update skips every ORIG_HEAD command when the pull changed nothing', () => {
+  // After "Already up to date." ORIG_HEAD is left over from an older pull, or missing, so neither the log nor the
+  // diff may run: the skip has to come before the first one and cover the whole step.
+  const text = textOf('.claude/skills/update/SKILL.md');
+  const step3 = text.slice(text.indexOf('## 3.'));
+  const firstUse = step3.indexOf('ORIG_HEAD');
+  ok(firstUse !== -1, 'step 3 reads ORIG_HEAD');
+  const before = step3.slice(0, firstUse);
+  ok(before.includes('"Already up to date."'), 'step 3 names the up-to-date case before its first ORIG_HEAD command');
+  ok(/skip this whole step/i.test(before), 'step 3 skips the whole step (log and diff) in that case');
+});
