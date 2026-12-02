@@ -60,10 +60,24 @@ export function formatChecklist(checks) {
     .join('\n');
 }
 
-/** The .claude/ paths in `git status --porcelain` output. The design skill must leave none that git would track. */
-export function trackedClaudePaths(porcelain) {
+/** The .claude/ paths in `git status --porcelain` output: modified, new or untracked, whatever git says about them. */
+export function claudePathsInStatus(porcelain) {
   return String(porcelain)
     .split(/\r?\n/)
     .map((line) => line.slice(3).replace(/^"/, '').replace(/"$/, ''))
     .filter((path) => path.startsWith('.claude/'));
+}
+
+/** The .claude/ paths in the status after an install that were not there before it: what the install itself wrote. */
+export function newClaudePaths(before, after) {
+  const had = new Set(claudePathsInStatus(before));
+  return claudePathsInStatus(after).filter((path) => !had.has(path));
+}
+
+/** What doctor ends with. A failed check sets exit code 1; a warning alone does not. */
+export function summarize(checks) {
+  if (checks.some((c) => !c.ok && !c.warn)) {
+    return { exitCode: 1, closingLine: 'Fix the lines marked ✗, then run: npm run doctor' };
+  }
+  return { exitCode: 0, closingLine: 'All set. Type /find-leads to find businesses.' };
 }

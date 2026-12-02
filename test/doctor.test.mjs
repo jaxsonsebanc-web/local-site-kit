@@ -13,7 +13,9 @@ import {
   noreplyEmail,
   parseGhUser,
   pathWarnings,
-  trackedClaudePaths,
+  claudePathsInStatus,
+  newClaudePaths,
+  summarize,
 } from '../scripts/lib/doctor.mjs';
 import { checkShellArgs, run } from '../scripts/lib/run.mjs';
 import { cleanupSmoke, smokeName } from '../scripts/smoke-test.mjs';
@@ -77,10 +79,27 @@ test('impeccableArgs pins the version and passes the shell check', () => {
   checkShellArgs(impeccableArgs());
 });
 
-test('trackedClaudePaths lists only .claude/ paths in git status output', () => {
-  deepEqual(trackedClaudePaths(' M package.json\n?? notes.txt\n'), []);
-  deepEqual(trackedClaudePaths('?? .claude/skills/x/SKILL.md\n M package.json\n?? "src/.claude-x"\n'), ['.claude/skills/x/SKILL.md']);
-  deepEqual(trackedClaudePaths('?? ".claude/commands/h\\303\\251.md"\n'), ['.claude/commands/h\\303\\251.md']);
+test('claudePathsInStatus lists only .claude/ paths in git status output', () => {
+  deepEqual(claudePathsInStatus(' M package.json\n?? notes.txt\n'), []);
+  deepEqual(claudePathsInStatus('?? .claude/skills/x/SKILL.md\n M package.json\n?? "src/.claude-x"\n'), ['.claude/skills/x/SKILL.md']);
+  deepEqual(claudePathsInStatus('?? ".claude/commands/h\\303\\251.md"\n'), ['.claude/commands/h\\303\\251.md']);
+});
+
+test('newClaudePaths fails only on .claude/ paths that are new after the install', () => {
+  const mine = ' M .claude/commands/mine.md\n?? .claude/notes.md\n';
+  deepEqual(newClaudePaths(mine, mine + ' M package.json\n'), []);
+  deepEqual(newClaudePaths('', ''), []);
+  deepEqual(newClaudePaths(mine, mine + '?? .claude/x\n'), ['.claude/x']);
+  deepEqual(newClaudePaths('', '?? .claude/skills/impeccable/SKILL.md\n'), ['.claude/skills/impeccable/SKILL.md']);
+});
+
+test('summarize: exit 0 and "All set." for all passing or only a warning, exit 1 for any failed check', () => {
+  const all = 'All set. Type /find-leads to find businesses.';
+  deepEqual(summarize([{ name: 'a', ok: true }, { name: 'b', ok: true }]), { exitCode: 0, closingLine: all });
+  deepEqual(summarize([{ name: 'a', ok: true }, { name: 'w', ok: false, warn: true, fix: 'x' }]), { exitCode: 0, closingLine: all });
+  const bad = summarize([{ name: 'a', ok: true }, { name: 'b', ok: false, fix: 'run /setup' }, { name: 'w', ok: false, warn: true, fix: 'x' }]);
+  equal(bad.exitCode, 1);
+  ok(!bad.closingLine.startsWith('All set'));
 });
 
 test('smokeName is lsk-smoke- plus six lowercase letters or digits, and differs each time', () => {
@@ -110,7 +129,7 @@ test('cleanupSmoke deletes our own listed project, then the folder', async () =>
     await writeFile(join(smokeDir, 'a.txt'), 'x');
     const w = fakeWrangler(['lsk-smoke-abc123', 'other-project']);
     const r = await cleanupSmoke({ project: 'lsk-smoke-abc123', smokeDir, wranglerImpl: w });
-    deepEqual(r, { deleted: true, warning: null });
+    deepEqual(r, { deleted: true, warning: null, folderWarning: null });
     deepEqual(w.calls, ['pages project list', 'pages project delete']);
     ok(!existsSync(smokeDir));
   });
@@ -120,7 +139,7 @@ test('cleanupSmoke does not delete when our project is not in the list', async (
   await withTemp(async (dir) => {
     const w = fakeWrangler(['other-project']);
     const r = await cleanupSmoke({ project: 'lsk-smoke-abc123', smokeDir: join(dir, '.smoke'), wranglerImpl: w });
-    deepEqual(r, { deleted: false, warning: null });
+    deepEqual(r, { deleted: false, warning: null, folderWarning: null });
     deepEqual(w.calls, ['pages project list']);
   });
 });
@@ -145,11 +164,28 @@ test('cleanupSmoke turns a failed list or delete into a warning that names the p
   });
 });
 
+test('cleanupSmoke keeps the project warning when the folder cannot be removed, and warns about the folder too', async () => {
+  await withTemp(async (dir) => {
+    const rmImpl = async () => {
+      throw new Error('EBUSY');
+    };
+    const r = await cleanupSmoke({
+      project: 'lsk-smoke-abc123',
+      smokeDir: join(dir, '.smoke'),
+      wranglerImpl: fakeWrangler(['lsk-smoke-abc123'], { deleteCode: 1 }),
+      rmImpl,
+    });
+    equal(r.deleted, false);
+    match(r.warning, /lsk-smoke-abc123/);
+    match(r.folderWarning, /Delete that folder by hand/);
+  });
+});
+
 test('cleanupSmoke with no project only removes the folder', async () => {
   await withTemp(async (dir) => {
     const w = fakeWrangler([]);
     const r = await cleanupSmoke({ project: null, smokeDir: join(dir, '.smoke'), wranglerImpl: w });
-    deepEqual(r, { deleted: false, warning: null });
+    deepEqual(r, { deleted: false, warning: null, folderWarning: null });
     deepEqual(w.calls, []);
   });
 });

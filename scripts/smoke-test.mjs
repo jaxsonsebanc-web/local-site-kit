@@ -3,18 +3,18 @@
 // Proves the whole kit works: a real map search, a site built from the template, and a real deploy to your Cloudflare
 // Pages under a throwaway name (lsk-smoke-xxxxxx), which is deleted at the end. Takes a few minutes.
 import { randomInt } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { configProblems, readConfig } from './lib/config.mjs';
 import { deleteProject, deployDist } from './lib/deploy.mjs';
 import { listArgs, parseProjectList, wrangler } from './lib/pages.mjs';
-import { ROOT, WORKSPACE, scraperPath } from './lib/paths.mjs';
-import { buildQueries, scraperArgs } from './lib/queries.mjs';
+import { ROOT, WORKSPACE } from './lib/paths.mjs';
+import { buildQueries } from './lib/queries.mjs';
 import { failSoft, run } from './lib/run.mjs';
+import { findScraper, runScraper, tradeLabels } from './lib/scraper.mjs';
 import { TEMPLATE_DIR, copyTemplate } from './lib/sites.mjs';
-import { countRows, concurrency, tradeLabels } from './scrape.mjs';
 
 export const SMOKE_PREFIX = 'lsk-smoke-';
 const SMOKE_DIR = join(WORKSPACE, '.smoke');
@@ -32,9 +32,10 @@ export function smokeName() {
 
 /**
  * Removes the test project (only if it is in your list, and only if it starts with lsk-smoke-), then the smoke folder.
- * Resolves {deleted, warning}; warning is a plain line when the project could not be removed, never swallowed.
+ * Resolves {deleted, warning, folderWarning}: each warning is a plain line when that part could not be removed, never
+ * swallowed. The project is dealt with first, so a folder that will not delete cannot hide a leftover project.
  */
-export async function cleanupSmoke({ project, smokeDir = SMOKE_DIR, wranglerImpl = wrangler }) {
+export async function cleanupSmoke({ project, smokeDir = SMOKE_DIR, wranglerImpl = wrangler, rmImpl = rm }) {
   if (project !== null && !project.startsWith(SMOKE_PREFIX)) {
     throw new Error(`Refusing to delete "${project}": a smoke-test project name starts with ${SMOKE_PREFIX}.`);
   }
@@ -52,8 +53,13 @@ export async function cleanupSmoke({ project, smokeDir = SMOKE_DIR, wranglerImpl
       warning = `The test project ${project} could not be removed. You can delete it at ${DASHBOARD}.`;
     }
   }
-  await rm(smokeDir, { recursive: true, force: true });
-  return { deleted, warning };
+  let folderWarning = null;
+  try {
+    await rmImpl(smokeDir, { recursive: true, force: true });
+  } catch {
+    folderWarning = `The test files in ${smokeDir} could not be removed. Delete that folder by hand.`;
+  }
+  return { deleted, warning, folderWarning };
 }
 
 /** The first trade in data/trades.json, or null when the list cannot be read. */
@@ -67,25 +73,25 @@ function firstTrade() {
 
 /** Stage 1: one real search into the smoke folder. Returns the row count, or null after saying what went wrong. */
 async function scrapeStage(cfg, trade) {
-  const override = process.env.LSK_SCRAPER;
-  const scraper = override || scraperPath();
-  if (!override && !existsSync(scraper)) {
+  const scraper = findScraper();
+  if (!scraper) {
     failSoft('The map scraper is not installed yet.', 'Run: node scripts/get-scraper.mjs');
     return null;
   }
   const queriesPath = join(SMOKE_DIR, 'queries.txt');
-  const resultsPath = join(SMOKE_DIR, 'raw.csv');
-  await writeFile(queriesPath, buildQueries({ trades: [trade], places: [{ town: cfg.homeTown, state: cfg.state }] }).join('\n') + '\n');
-  const args = scraperArgs({ queriesPath, resultsPath, depth: 1, concurrency: concurrency() });
-  const isScript = /\.mjs$/i.test(scraper);
-  const r = await run(isScript ? process.execPath : scraper, isScript ? [resolve(scraper), ...args] : args, {
-    cwd: SMOKE_DIR,
-    env: { ...process.env, DISABLE_TELEMETRY: '1' },
-    logFile: join(SMOKE_DIR, 'scrape.log'),
-  });
-  const rows = r.code === 0 ? countRows(resultsPath) : 0;
+  const logFile = join(SMOKE_DIR, 'scrape.log');
+  const queries = buildQueries({ trades: [trade], places: [{ town: cfg.homeTown, state: cfg.state }] });
+  await writeFile(queriesPath, queries.join('\n') + '\n');
+  const { crashed, rows } = await runScraper({ scraper, queriesPath, resultsPath: join(SMOKE_DIR, 'raw.csv'), depth: 1, cwd: SMOKE_DIR, logFile });
+  if (crashed) {
+    // Cleanup deletes the smoke folder, so the log that explains the crash is kept beside it.
+    const kept = join(WORKSPACE, 'smoke-scrape.log');
+    await copyFile(logFile, kept).catch(() => {});
+    failSoft(`The map search stopped with an error (details in ${kept}).`, 'Run /setup again. If it fails twice, tell your partner.');
+    return null;
+  }
   if (rows < 1) {
-    failSoft('The map search did not find anything.', 'Check your internet, then run /setup again. If it fails twice, tell your partner.');
+    failSoft('The map search found nothing.', 'Check your internet, then run /setup again. If it fails twice, tell your partner.');
     return null;
   }
   return rows;
@@ -168,10 +174,13 @@ async function main() {
       console.log('✓ Test site went live and passed the live check');
     }
   } finally {
-    const { deleted, warning } = await cleanupSmoke({ project });
+    const { deleted, warning, folderWarning } = await cleanupSmoke({ project });
     if (warning) console.log(`! ${warning}`);
     else if (deleted) console.log('✓ Test project deleted from Cloudflare');
-    if (!warning) console.log('✓ Test files removed');
+    if (folderWarning) console.log(`! ${folderWarning}`);
+    else console.log('✓ Test files removed');
+    // A leftover project or folder is a failure for whoever reads the exit code, even when every stage passed.
+    if (warning || folderWarning) process.exitCode = 1;
   }
 }
 

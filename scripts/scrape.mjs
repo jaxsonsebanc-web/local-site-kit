@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 // Usage: node scripts/scrape.mjs [--town "<Town, ST>"] [--nearby "<Town, ST>; <Town, ST>"] [--trades "a,b"] [--depth 1]
 // Searches Google Maps for each trade in each town and saves the results as raw.csv in a new folder under leads/.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
-import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, isAbsolute, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { parseCsv } from './lib/csv.mjs';
 import { configProblems, parseTownState, readConfig } from './lib/config.mjs';
 import { localDate } from './lib/dates.mjs';
-import { CONFIG_PATH, ROOT, newRunDir, scraperPath } from './lib/paths.mjs';
-import { buildQueries, etaMinutes, scraperArgs } from './lib/queries.mjs';
-import { fail, run } from './lib/run.mjs';
+import { CONFIG_PATH, ROOT, newRunDir } from './lib/paths.mjs';
+import { buildQueries, etaMinutes } from './lib/queries.mjs';
+import { findScraper, runScraper, tradeLabels } from './lib/scraper.mjs';
+import { fail } from './lib/run.mjs';
 import { slugify } from './lib/slug.mjs';
 import { SCRAPER_VERSION } from './get-scraper.mjs';
 
@@ -21,37 +20,9 @@ const HELP = 'Run it like: node scripts/scrape.mjs --town "Delphi, IN" --trades 
 const SETUP = 'Run /setup first';
 const MAP_SEARCH_HELP = 'Run /find-leads again. If it fails twice, see docs/TROUBLESHOOTING.md#map-search';
 
-export function concurrency() {
-  return Math.max(1, Math.min(4, Math.floor(availableParallelism() / 2)));
-}
-
 /** A count with its word in the right form: "1 town", "3 towns", "1 search", "4 searches". */
 export function plural(count, one, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
-}
-
-/** The trade names in the text of data/trades.json (strings or {label}), or null when it is not a list. */
-export function tradeLabels(text) {
-  let list;
-  try {
-    list = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(list)) return null;
-  return list.map((t) => (typeof t === 'string' ? t : t?.label)).filter((t) => typeof t === 'string' && t.trim());
-}
-
-/** Data rows in the scraper's results file. No file counts as none; any other read problem is a real error. */
-export function countRows(path) {
-  let text;
-  try {
-    text = readFileSync(path, 'utf8');
-  } catch (err) {
-    if (err.code === 'ENOENT') return 0;
-    throw err;
-  }
-  return Math.max(0, parseCsv(text).length - 1);
 }
 
 /** A path for the friend to read: relative to the kit when it is inside it, otherwise in full. */
@@ -166,11 +137,8 @@ async function main() {
   const places = chooseTowns(values);
   const trades = chooseTrades(values);
 
-  const override = process.env.LSK_SCRAPER;
-  const scraper = override || scraperPath();
-  if (!override && !existsSync(scraper)) {
-    return fail('The map scraper is not installed yet.', SETUP);
-  }
+  const scraper = findScraper();
+  if (!scraper) return fail('The map scraper is not installed yet.', SETUP);
 
   const queries = buildQueries({ trades: trades.map((t) => t.label), places });
   const runDir = newRunDir(localDate(), places[0].slug);
@@ -196,24 +164,17 @@ async function main() {
     `Searching ${plural(places.length, 'town')} × ${plural(trades.length, 'trade')} (${plural(queries.length, 'search', 'searches')}). This takes about ${plural(eta, 'minute')}.`,
   );
 
-  const args = scraperArgs({ queriesPath, resultsPath, depth, concurrency: concurrency() });
-  const isScript = /\.mjs$/i.test(scraper);
   let result;
-  let rows = 0;
   try {
-    result = await run(isScript ? process.execPath : scraper, isScript ? [resolve(scraper), ...args] : args, {
-      cwd: runDir,
-      env: { ...process.env, DISABLE_TELEMETRY: '1' },
-      logFile: logPath,
-    });
-    if (result.code === 0) rows = countRows(resultsPath);
+    result = await runScraper({ scraper, queriesPath, resultsPath, depth, cwd: runDir, logFile: logPath });
   } catch (err) {
     saveRun({ status: 'failed' }); // anything unexpected still leaves the run marked as failed
     throw err;
   }
-  if (result.code !== 0) {
+  if (result.crashed) {
     return failRun(`The map search stopped with an error (details in ${shown(logPath)}).`, MAP_SEARCH_HELP);
   }
+  const { rows } = result;
   if (rows < 1) return failRun('The map search found nothing.', 'Check your internet, then run /find-leads again. If it fails twice, see docs/TROUBLESHOOTING.md#map-search');
 
   saveRun({ status: 'done', rows });

@@ -5,14 +5,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { configProblems, readConfig } from './lib/config.mjs';
-import { compareVersions, formatChecklist, isWranglerLoggedIn, pathWarnings } from './lib/doctor.mjs';
+import { compareVersions, formatChecklist, isWranglerLoggedIn, pathWarnings, summarize } from './lib/doctor.mjs';
 import { ROOT, scraperPath } from './lib/paths.mjs';
 import { wrangler } from './lib/pages.mjs';
 import { fail, run } from './lib/run.mjs';
 import { SCRAPER_VERSION, SHA256, installedOk } from './get-scraper.mjs';
 
 const MIN_NODE = '22.23.4';
-const WRANGLER_VERSION = '4.170.0';
 const SETUP_MD = 'see SETUP.md';
 const SETUP_CMD = 'run /setup';
 
@@ -32,9 +31,11 @@ async function exitsZero(cmd, args) {
   return (await run(cmd, args)).code === 0;
 }
 
-function wranglerVersion() {
+/** True when the installed wrangler is the version the kit's package.json pins. */
+function wranglerPinned() {
+  const pinned = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).dependencies.wrangler;
   const pkg = JSON.parse(readFileSync(join(ROOT, 'node_modules', 'wrangler', 'package.json'), 'utf8'));
-  return pkg.version;
+  return pkg.version === pinned;
 }
 
 async function browserInstalled() {
@@ -67,7 +68,7 @@ async function main() {
     check(`Node ${MIN_NODE} or newer`, SETUP_MD, () => compareVersions(process.versions.node, MIN_NODE) >= 0),
     check('Git', SETUP_MD, () => exitsZero('git', ['--version'])),
     check('GitHub CLI', SETUP_MD, () => exitsZero('gh', ['--version'])),
-    check('Kit packages', 'npm install', () => wranglerVersion() === WRANGLER_VERSION),
+    check('Kit packages', 'npm install', wranglerPinned),
     check('Screenshot browser', 'npx playwright install chromium', browserInstalled),
     check(`Map scraper ${SCRAPER_VERSION}`, 'node scripts/get-scraper.mjs', () => installedOk(scraperPath(), SHA256)),
     check('Design skill', 'node scripts/get-impeccable.mjs', () => existsSync(join(ROOT, '.claude', 'skills', 'impeccable', 'SKILL.md'))),
@@ -80,12 +81,9 @@ async function main() {
 
   console.log(formatChecklist(checks));
   // A warning (warn: true) never fails the check-up.
-  if (checks.some((c) => !c.ok && !c.warn)) {
-    process.exitCode = 1;
-    console.log('Fix the lines marked ✗, then run: npm run doctor');
-  } else {
-    console.log('All set. Type /find-leads to find businesses.');
-  }
+  const { exitCode, closingLine } = summarize(checks);
+  process.exitCode = exitCode;
+  console.log(closingLine);
 }
 
 // Run only when this file is executed directly, so tests can import it.

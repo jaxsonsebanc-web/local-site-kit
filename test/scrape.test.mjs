@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildQueries, etaMinutes, parseInputId, scraperArgs } from '../scripts/lib/queries.mjs';
 import { run } from '../scripts/lib/run.mjs';
-import { plural, tradeLabels } from '../scripts/scrape.mjs';
+import { tradeLabels } from '../scripts/lib/scraper.mjs';
+import { plural } from '../scripts/scrape.mjs';
 
 const SCRIPT = join(import.meta.dirname, '..', 'scripts', 'scrape.mjs');
 const FAKE = join(import.meta.dirname, 'fixtures', 'fake-scraper.mjs');
