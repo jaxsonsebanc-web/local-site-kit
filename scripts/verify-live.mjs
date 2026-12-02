@@ -13,6 +13,7 @@ import { requireSite } from './lib/sites.mjs';
 import { verifyLive } from './lib/verify.mjs';
 
 const USAGE = 'Run it like: node scripts/verify-live.mjs bobs-lawn-care';
+const waiting = () => console.log('Waiting for the live site to update...');
 
 /** The recorded address for the slug, or the one on Cloudflare, or null. Throws an Error with a plain message. */
 async function findUrl(slug) {
@@ -48,7 +49,7 @@ async function main() {
     return failSoft(err.message, 'Run /setup again to log in, then try again.');
   }
   if (!url) return failSoft("This site isn't on Cloudflare yet.", `Run: node scripts/deploy-site.mjs ${slug}`);
-  const result = await verifyLive(url, site, { buildId });
+  const result = await verifyLive(url, site, { buildId, onWait: waiting });
   if (!result.ok) {
     for (const f of result.failures) console.error(`  - ${f}`);
     return failSoft('The site did not pass the live check.', 'Wait a minute, then run this again. If it still fails, run: node scripts/deploy-site.mjs ' + slug);

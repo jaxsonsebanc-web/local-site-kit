@@ -12,6 +12,7 @@ import { upsertSiteIndex } from './lib/site-index.mjs';
 import { requireSite } from './lib/sites.mjs';
 
 const USAGE = 'Run it like: node scripts/deploy-site.mjs bobs-lawn-care';
+const waiting = () => console.log('Waiting for the live site to update...');
 
 async function main() {
   let positionals;
@@ -32,7 +33,7 @@ async function main() {
   // Everything from here on may have used the network, so it ends with failSoft, never process.exit().
   let url;
   try {
-    ({ url } = await deployDist({ distDir, project: slug, site }));
+    ({ url } = await deployDist({ distDir, project: slug, site, onWait: waiting }));
   } catch (err) {
     if (err.code === 'not-logged-in') return failSoft(err.message, 'Run /setup again to log in.');
     if (err.code === 'verify') {

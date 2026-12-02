@@ -46,8 +46,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Fetches the live page until it passes checkLiveResponse and /lsk-build.txt equals buildId, up to `tries` times.
  * A request that fails (DNS, TLS, timeout) counts as a failed attempt. Never throws, and never exits the process.
  * Returns {ok, failures, attempts}; failures are those of the last attempt.
+ * onWait, if given, is called once, after the first failed attempt and before the first retry.
  */
-export async function verifyLive(url, site, { buildId, tries = 12, delayMs = 5000, timeoutMs = 15000, fetchImpl = fetch } = {}) {
+export async function verifyLive(url, site, { buildId, tries = 12, delayMs = 5000, timeoutMs = 15000, fetchImpl = fetch, onWait } = {}) {
   const base = url.replace(/\/+$/, '');
   const get = async (target) => fetchImpl(target, { redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
   let failures = [];
@@ -64,6 +65,7 @@ export async function verifyLive(url, site, { buildId, tries = 12, delayMs = 500
       failures = [`Could not reach ${base} (${err.cause?.code ?? err.name}).`];
     }
     if (failures.length === 0) return { ok: true, failures: [], attempts: attempt };
+    if (attempt === 1 && tries > 1) onWait?.();
     if (attempt < tries && delayMs > 0) await sleep(delayMs);
   }
   return { ok: false, failures, attempts: tries };

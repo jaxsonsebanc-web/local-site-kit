@@ -34,3 +34,12 @@ test('isNotLoggedIn spots the login message', () => {
   ok(isNotLoggedIn('You are not authenticated. Please run `wrangler login`.'));
   ok(!isNotLoggedIn('Something else went wrong.'));
 });
+
+// What wrangler 4.170.0 prints when logged out with no stdin (verbatim).
+const NO_TOKEN =
+  "In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work. Please go to https://developers.cloudflare.com/fundamentals/api/get-started/create-token/ for instructions on how to create an api token, and assign its value to CLOUDFLARE_API_TOKEN.";
+
+test('isNotLoggedIn spots the no-token message, with or without colour codes', () => {
+  ok(isNotLoggedIn(NO_TOKEN));
+  ok(isNotLoggedIn(`\x1b[31m${NO_TOKEN}\x1b[0m`));
+});

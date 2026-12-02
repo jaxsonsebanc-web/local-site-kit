@@ -72,6 +72,16 @@ test('verifyLive fails when the build id never matches', async () => {
   ok(f.calls.some((c) => c.url === 'https://joes-lawn.pages.dev/lsk-build.txt'));
 });
 
+test('verifyLive says it is waiting once, before the first retry', async () => {
+  let waits = 0;
+  const f = fakeFetch([404, 404, 200], 'b1');
+  await verifyLive('https://x.pages.dev', site, { buildId: 'b1', delayMs: 0, fetchImpl: f, onWait: () => waits++ });
+  equal(waits, 1);
+  waits = 0;
+  await verifyLive('https://x.pages.dev', site, { buildId: 'b1', delayMs: 0, fetchImpl: fakeFetch([200], 'b1'), onWait: () => waits++ });
+  equal(waits, 0);
+});
+
 test('verifyLive counts a fetch error as a failed attempt', async () => {
   let n = 0;
   const impl = async (url) => {

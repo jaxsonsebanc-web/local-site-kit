@@ -69,6 +69,23 @@ test('deployDist says when Cloudflare is not logged in', async () => {
   }
 });
 
+test('deployDist says not logged in when wrangler asks for CLOUDFLARE_API_TOKEN', async () => {
+  const dir = await distFolder();
+  try {
+    const wranglerImpl = async () => ({
+      code: 1,
+      stdout: '',
+      stderr: "\x1b[31mIn a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work.\x1b[0m",
+    });
+    await rejects(
+      deployDist({ distDir: join(dir, 'dist'), project: 'joes-lawn', site, wranglerImpl, verifyImpl: okVerify }),
+      (err) => err.code === 'not-logged-in',
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('deployDist reports the failed checks when the live check fails', async () => {
   const dir = await distFolder();
   try {

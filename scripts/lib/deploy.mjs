@@ -24,7 +24,7 @@ async function step(wranglerImpl, args, what) {
  * List projects, create ours if missing, deploy, list again for the URL, then verifyLive against dist's build id.
  * Resolves {url}. Throws a DeployError on any failure. wranglerImpl and verifyImpl are for tests.
  */
-export async function deployDist({ distDir, project, site, wranglerImpl = wrangler, verifyImpl = verifyLive }) {
+export async function deployDist({ distDir, project, site, onWait, wranglerImpl = wrangler, verifyImpl = verifyLive }) {
   const buildId = readFileSync(join(distDir, 'lsk-build.txt'), 'utf8').trim();
   const before = parseProjectList((await step(wranglerImpl, listArgs(), 'list your projects')).stdout);
   if (!before.some((p) => p.name === project)) await step(wranglerImpl, createArgs(project), 'create the project');
@@ -32,7 +32,7 @@ export async function deployDist({ distDir, project, site, wranglerImpl = wrangl
   const after = parseProjectList((await step(wranglerImpl, listArgs(), 'list your projects')).stdout);
   const url = productionUrl(after, project);
   if (!url) throw new DeployError('Cloudflare did not give the site an address.', 'wrangler');
-  const result = await verifyImpl(url, site, { buildId });
+  const result = await verifyImpl(url, site, { buildId, onWait });
   if (!result.ok) throw new DeployError('The site deployed but did not pass the live check.', 'verify', { url, failures: result.failures });
   return { url };
 }

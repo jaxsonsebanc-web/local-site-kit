@@ -46,5 +46,5 @@ export function wrangler(args) {
 }
 
 export function isNotLoggedIn(text) {
-  return /not authenticated|wrangler login/i.test(text);
+  return /not authenticated|wrangler login|CLOUDFLARE_API_TOKEN/i.test(text);
 }
