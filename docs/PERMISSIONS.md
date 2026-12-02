@@ -38,8 +38,9 @@ If you picked "don't ask again" by mistake, it's saved on this computer only, in
 the kit folder without asking each time, and run simple file commands there (making folders, copying and
 moving files). That's how it writes your call sheets and builds sites.
 
-**Commands.** These are the only commands the kit allows without a question, grouped by what they're for. A
-`*` in the kit's list means "followed by anything", so `npm run` covers `npm run doctor`.
+**Commands.** These are the only commands the kit allows without a question, grouped by what they're for. Each
+one is allowed only as written here. A few end in "followed by" something: a script's name, a site's name, or
+your username.
 
 The web:
 - `WebSearch`: searches the web, to check whether a business already has a website.
@@ -47,38 +48,43 @@ The web:
 
 The kit itself:
 - `npm ci`: installs the kit's packages, exactly the versions the kit lists.
-- `npm run`: runs one of the kit's named tasks, like `npm run doctor` (the check-up).
-- `node scripts/`: runs one of the kit's own scripts (map search, call sheet, building and deploying a site).
-- `node --version`: shows which version of Node is installed.
+- `npm run doctor`: the check-up.
+- `node scripts/` followed by a script's name: runs one of the kit's own scripts (map search, call sheet,
+  building, saving and putting a site live).
 
 Building and showing sites:
-- `npx wrangler`: Cloudflare's tool. Logs in to your Cloudflare account and puts demo sites live.
-- `npx astro`: the website builder each demo site is made with.
-- `npx playwright`: installs the browser the kit uses to take screenshots of a site.
+- `npx wrangler login` and `npx wrangler whoami`: log in to your Cloudflare account with Cloudflare's tool, and
+  check the login.
+- `npx wrangler pages project delete` followed by a site's name: removes that demo site from your Cloudflare
+  account, when you ask for it after your partner's version is live (`/handoff` explains).
+- `npx playwright install chromium`: installs the browser the kit uses to take screenshots of a site.
 - `.claude/skills/impeccable/scripts/impeccable`: the design skill that picks a site's look.
 
-Saving work with Git (the tool that keeps versions of files):
-- `git status`, `git log` and `git diff`: look at what changed. They change nothing.
-- `git add` and `git commit`: save a version of a site.
-- `git init`: starts the version history of a new site.
-- `git clone` and `git pull`: download the kit, and get its newest version (`/update`).
-- `git push`: sends a finished site to GitHub.
-- `git --version`: shows which version of Git is installed.
+Getting the newest kit (`/update`):
+- `git pull`: downloads the kit's newest version.
+- `git log --oneline ORIG_HEAD..HEAD` and `git diff --name-only ORIG_HEAD HEAD`: list what the update
+  changed. They change nothing.
 
 GitHub:
-- `gh --version`: shows which version of the GitHub tool is installed.
-- `gh auth login`, `gh auth status` and `gh auth setup-git`: log in to GitHub, check the login, and let Git use
-  it.
-- `gh api user`: reads your GitHub username, so the kit can sign a site's saved versions and find your sites
-  on GitHub.
-- `gh repo create`: makes a new private place on GitHub for one sold site (`/handoff`).
-- `gh repo view`: checks whether that place already exists.
+- `gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key`, `gh auth status` and
+  `gh auth setup-git`: log in to GitHub, check the login, and let Git use it.
+- `gh api user --jq .login`: reads your GitHub username, so `/handoff` can find your site on GitHub.
+- `gh repo create` followed by a site's name: makes a new private place on GitHub for one sold site
+  (`/handoff`).
+- `gh repo view` followed by a site's name: checks whether that place already exists.
 - `gh api -X PUT repos/` (then your username, the site, and `/collaborators/` with your partner's username):
   invites your partner to that one site, so your partner can take it from there.
 
-Nothing on this list can delete a GitHub repository or files outside the kit folder. (Cloudflare's tool can
-remove a demo site from your Cloudflare account; the kit only does that to its own practice site in the
-setup test.)
+The kit's own scripts save each site's versions with Git and send a sold site to GitHub themselves, so those
+Git commands aren't on this list.
+
+Nothing on this list can delete a GitHub repository or files outside the kit folder.
+
+**Blocked outright.** Some things are blocked, so Claude can't do them even if you or a web page asks: making
+a public GitHub repo (or one anyone at a company can see), changing who can see a repo, running a "script"
+from outside the kit's `scripts` folder, and changing the kit's own code and settings (its scripts,
+`package.json`, `CLAUDE.md` and `.claude/settings.json`). Your partner changes those, and `/update` brings the
+changes to you.
 
 ## The questions during the first setup
 

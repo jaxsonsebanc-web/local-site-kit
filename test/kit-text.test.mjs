@@ -35,14 +35,29 @@ function agentTextFiles() {
   );
 }
 
+// Each rule is a command the kit text names, written as narrowly as it names it. A `*` stays only where the text
+// has a placeholder (a slug, a login, a script name) or where the impeccable launcher takes its own commands.
 const INNER = [
-  'npm ci *', 'npm run *', 'node scripts/*', 'node --version',
-  'npx wrangler *', 'npx astro *', 'npx playwright *',
-  'git status *', 'git add *', 'git commit *', 'git pull *', 'git push *', 'git init *', 'git clone *', 'git log *',
-  'git diff *', 'git --version',
-  'gh --version', 'gh repo create *', 'gh repo view *', 'gh auth status *', 'gh auth login *', 'gh auth setup-git *',
-  'gh api user *', 'gh api -X PUT repos/*/collaborators/*',
+  'npm ci', 'npm run doctor', 'node scripts/*',
+  'npx wrangler login', 'npx wrangler whoami', 'npx wrangler pages project delete *', 'npx playwright install chromium',
+  'git pull', 'git log --oneline ORIG_HEAD..HEAD', 'git diff --name-only ORIG_HEAD HEAD',
+  'gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key', 'gh auth status', 'gh auth setup-git',
+  'gh api user --jq .login', 'gh repo view *', 'gh repo create *', 'gh api -X PUT repos/*/collaborators/*',
   '.claude/skills/impeccable/scripts/impeccable *',
+];
+
+// Deny beats allow, whatever the order or how specific the allow rule is.
+const DENY_INNER = [
+  'gh repo create *--public*', 'gh repo create *--internal*', // only private repos, ever
+  'gh repo edit *', // it can make a repo public
+  'gh api -X PUT repos/* *', // the invite with anything after it, like -X PATCH -f visibility=public
+  'node scripts/*..*', // a "script" reached through ../ is not one of the kit's scripts
+];
+
+// The kit code the allowed commands run, anchored at the kit folder with a leading `/`. Never workspace/.
+const EDIT_DENY = [
+  'Edit(/scripts/**)', 'Edit(/package.json)', 'Edit(/package-lock.json)', 'Edit(/node_modules/**)',
+  'Edit(/.claude/settings.json)', 'Edit(/CLAUDE.md)',
 ];
 
 test('settings.json starts in acceptEdits and never bypasses permissions', () => {
@@ -63,10 +78,35 @@ test('settings.json allows exactly the kit commands, in both shells', () => {
   }
 });
 
+test('settings.json denies public repos, visibility changes, scripts outside scripts/ and edits to the kit code', () => {
+  const deny = settings().permissions.deny ?? [];
+  const expected = [...DENY_INNER.map((x) => `Bash(${x})`), ...DENY_INNER.map((x) => `PowerShell(${x})`), ...EDIT_DENY];
+  deepEqual([...deny].sort(), [...expected].sort());
+  equal(new Set(deny).size, deny.length, 'no rule is listed twice');
+});
+
 test('every Bash rule has its PowerShell twin and the other way round', () => {
-  const allow = settings().permissions.allow;
-  const inner = (shell) => allow.filter((r) => r.startsWith(`${shell}(`)).map((r) => r.slice(shell.length + 1, -1)).sort();
-  deepEqual(inner('Bash'), inner('PowerShell'));
+  const { allow, deny = [] } = settings().permissions;
+  for (const rules of [allow, deny]) {
+    const inner = (shell) => rules.filter((r) => r.startsWith(`${shell}(`)).map((r) => r.slice(shell.length + 1, -1)).sort();
+    deepEqual(inner('Bash'), inner('PowerShell'));
+  }
+});
+
+test('the Edit denies cover only the kit code, anchored at the kit folder, and never workspace/', () => {
+  const edits = (settings().permissions.deny ?? []).filter((r) => r.startsWith('Edit('));
+  ok(edits.length > 0, 'settings.json denies edits to the kit code');
+  const tracked = kitFiles();
+  for (const rule of edits) {
+    const path = /^Edit\(\/(.+)\)$/.exec(rule)?.[1];
+    // A bare name or `dir/**` without the leading `/` matches at any depth: a site's own package.json too.
+    ok(path, `${rule} must start with "/" so it matches only in the kit folder`);
+    ok(!/workspace|template/.test(path), `${rule} would stop Claude editing his sites`);
+    // node_modules is installed by npm ci and never tracked; every other path is kit code that exists.
+    if (path === 'node_modules/**') continue;
+    const target = path.replace(/\/\*\*$/, '');
+    ok(tracked.some((f) => f === target || f.startsWith(`${target}/`)), `${rule} names no tracked kit file`);
+  }
 });
 
 test('the kit ships exactly the five skills, each named after its folder', () => {
@@ -95,17 +135,28 @@ test('every node scripts/<file>.mjs named in the agent text exists', () => {
   }
 });
 
-/** True when a command matches a Claude Code allow rule: `*` is any text, and a trailing ` *` also matches the bare command. */
+/**
+ * True when a command matches a Claude Code Bash rule (code.claude.com/docs/en/permissions, "Wildcard patterns"):
+ * `*` is any text, spaces included, and a rule with no `*` is one exact command. A trailing ` *` also matches the
+ * bare command, but only when it is the rule's only `*`.
+ */
 function matchesRule(command, rule) {
   const esc = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
   let body = rule;
   let tail = '';
-  if (body.endsWith(' *')) {
+  if (body.endsWith(' *') && body.indexOf('*') === body.length - 1) {
     body = body.slice(0, -2);
     tail = '( .*)?';
   }
   return new RegExp(`^${body.split('*').map(esc).join('.*')}${tail}$`).test(command);
 }
+
+test('matchesRule follows the documented wildcard rules', () => {
+  ok(matchesRule('git log', 'git log *') && matchesRule('git log --oneline', 'git log *'), 'a lone trailing * matches the bare command');
+  ok(matchesRule('npm --help x', '* --help *') && !matchesRule('npm --help', '* --help *'), 'not when the rule has another *');
+  ok(matchesRule('npm run build', 'npm run build') && !matchesRule('npm run build --watch', 'npm run build'), 'no * is exact');
+  ok(!matchesRule('lsof', 'ls *'), 'the space before a trailing * is part of the rule');
+});
 
 const COMMAND_START = /^(node|npm|npx|git|gh|\.claude\/skills\/impeccable\/scripts\/impeccable)\s/;
 
@@ -114,25 +165,85 @@ function withoutFences(text) {
   return text.replace(/^[ \t]*```[\s\S]*?^[ \t]*```[ \t]*$/gm, '');
 }
 
-test('every command the kit text tells Claude to run matches an allow rule as written', () => {
-  const rules = settings().permissions.allow.filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1));
-  // TROUBLESHOOTING.md is in: CLAUDE.md sends Claude there when something fails. SETUP.md is not: it runs before
-  // the kit's allow list applies.
+/**
+ * Every command the kit text tells Claude to run, as { file, command }: each inline-code span that starts with a kit
+ * program. TROUBLESHOOTING.md is in: CLAUDE.md sends Claude there when something fails. SETUP.md is not: Claude
+ * follows it from his home folder, before the restart, where the kit's settings don't load at all.
+ */
+function namedCommands() {
   const files = kitFiles().filter(
     (f) => f === 'CLAUDE.md' || f === 'docs/TROUBLESHOOTING.md' || /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(f),
   );
   ok(files.includes('docs/TROUBLESHOOTING.md'), 'docs/TROUBLESHOOTING.md is missing');
-  let seen = 0;
+  const named = [];
   for (const file of files) {
     for (const [, span] of withoutFences(textOf(file)).matchAll(/`([^`\n]+)`/g)) {
       const command = span.trim();
-      if (!COMMAND_START.test(command)) continue;
-      seen++;
-      ok(rules.some((r) => matchesRule(command, r)), `${file}: \`${command}\` matches no allow rule`);
-      ok(!/&&|\|\||;|\|/.test(command.replace(/"[^"]*"/g, '""')), `${file}: \`${command}\` chains commands; use one per call`);
+      if (COMMAND_START.test(command)) named.push({ file, command });
     }
   }
-  ok(seen > 20, `expected the skills to name their commands in backticks, found ${seen}`);
+  return named;
+}
+
+/** The inner patterns of one shell's rules in a list, like `npm ci` from `Bash(npm ci)`. */
+function bashRules(rules = []) {
+  return rules.filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1));
+}
+
+test('every command the kit text tells Claude to run matches an allow rule as written', () => {
+  const rules = bashRules(settings().permissions.allow);
+  const named = namedCommands();
+  for (const { file, command } of named) {
+    ok(rules.some((r) => matchesRule(command, r)), `${file}: \`${command}\` matches no allow rule`);
+    ok(!/&&|\|\||;|\|/.test(command.replace(/"[^"]*"/g, '""')), `${file}: \`${command}\` chains commands; use one per call`);
+  }
+  ok(named.length > 20, `expected the skills to name their commands in backticks, found ${named.length}`);
+});
+
+test('every allow rule matches a command the kit text tells Claude to run', () => {
+  // WebSearch and WebFetch name a whole tool, not a command: the skills use them to check a business has no
+  // website, and they run nothing on this computer.
+  const named = namedCommands().map(({ command }) => command);
+  for (const rule of settings().permissions.allow) {
+    if (rule === 'WebSearch' || rule === 'WebFetch') continue;
+    const inner = /^(?:Bash|PowerShell)\((.*)\)$/.exec(rule)?.[1];
+    ok(inner !== undefined, `${rule} is neither a whole tool nor a Bash or PowerShell rule`);
+    ok(named.some((c) => matchesRule(c, inner)), `${rule} matches no command the kit text names: remove it`);
+  }
+});
+
+test('no command the kit text tells Claude to run is denied', () => {
+  const deny = bashRules(settings().permissions.deny);
+  for (const { file, command } of namedCommands()) {
+    const hit = deny.find((r) => matchesRule(command, r));
+    ok(!hit, `${file}: \`${command}\` is denied by ${hit}`);
+  }
+});
+
+test('/handoff makes a private repo; a public or internal repo, or a visibility change, is denied', () => {
+  const { allow, deny } = settings().permissions;
+  const allowed = (c) => bashRules(allow).some((r) => matchesRule(c, r)) && !bashRules(deny).some((r) => matchesRule(c, r));
+  const denied = (c) => bashRules(deny).some((r) => matchesRule(c, r));
+  ok(allowed('gh repo create bobs-lawn-care-site --private --source workspace/sites/bobs-lawn-care --push'), 'the handoff repo');
+  ok(allowed('gh api -X PUT repos/me/bobs-lawn-care-site/collaborators/partner'), 'the partner invite');
+  for (const c of [
+    'gh repo create x --public --source workspace/sites/y --push',
+    'gh repo create --public x',
+    'gh repo create x --internal --source workspace/sites/y --push',
+    'gh repo edit me/x --visibility public --accept-visibility-change-consequences',
+    'gh repo edit',
+    'gh api -X PUT repos/me/x/collaborators/partner -X PATCH -f visibility=public',
+  ]) {
+    ok(denied(c), `\`${c}\` must be denied`);
+  }
+});
+
+test('node scripts/ runs only the kit\'s own scripts, never a file reached through ../', () => {
+  const { allow, deny } = settings().permissions;
+  ok(bashRules(allow).some((r) => matchesRule('node scripts/../workspace/x.mjs', r)), 'the allow rule alone would let it through');
+  for (const c of ['node scripts/../workspace/x.mjs', 'node scripts/lib/../../workspace/x.mjs', 'node scripts/..\\workspace\\x.mjs']) {
+    ok(bashRules(deny).some((r) => matchesRule(c, r)), `\`${c}\` must be denied`);
+  }
 });
 
 test('no kit file names the owner, his emails or a machine path', () => {
@@ -229,6 +340,15 @@ test('PERMISSIONS.md explains every allow rule in settings.json', () => {
     const inner = /^\w+\((.*)\)$/.exec(rule)?.[1];
     const text = inner === undefined ? rule : inner.split('*')[0].trim();
     ok(doc.includes(text), `docs/PERMISSIONS.md does not mention "${text}" (from ${rule})`);
+  }
+});
+
+test('PERMISSIONS.md says some commands are blocked outright, like making a public GitHub repo', () => {
+  const doc = textOf('docs/PERMISSIONS.md');
+  ok(/blocked/i.test(doc) && /public GitHub repo/i.test(doc), 'PERMISSIONS.md names a blocked command: a public GitHub repo');
+  ok(/even if (you|anyone|someone)[^.]*ask/i.test(doc), 'PERMISSIONS.md says Claude can\'t run them even if asked');
+  for (const removed of ['`git add`', '`git commit`', '`git init`', '`git push`', '`npx astro`']) {
+    ok(!doc.includes(removed), `PERMISSIONS.md still lists ${removed}, which the kit no longer allows`);
   }
 });
 

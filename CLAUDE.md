@@ -30,9 +30,13 @@ built-in command with a similar name that does something else.
 - The site scripts take a slug (the site's folder name under `workspace/sites/`, like `bobs-lawn-care`), not a
   path. The lead scripts take a search folder written as `workspace/leads/<run>`.
 - One command per tool call. No `&&`, `;` or pipes. The kit's permission list allows each command on its own,
-  written exactly as the skills write it (`node scripts/<name>.mjs …`, `npx wrangler …`, and the few `gh`
-  commands the skills name). Any other form (a `./` in front, backslashes, a full path) makes him answer a
-  permission prompt.
+  written exactly as the skills write it (`node scripts/<name>.mjs …`, and the few Wrangler, Git and `gh`
+  commands the skills name). Any other form (a `./` in front, backslashes, a full path, an extra option) makes
+  him answer a permission prompt.
+- A few things are blocked outright: a public or internal GitHub repo, changing a repo's visibility, a kit
+  script reached through `..` (so never put `..` in a `node scripts/` command, not even in a message), and
+  edits to the kit's own code (`scripts/`, `package.json`, this file, `.claude/settings.json`). Never look for
+  another way to do a blocked thing: tell him what you were doing and to ask his partner.
 - Use the Bash tool when it exists. Otherwise use PowerShell; the commands are the same.
 - Long commands run in the background (`run_in_background`), or with a 10-minute timeout: logins, map searches,
   the smoke test, `npm ci`, `npx playwright install chromium`, `new-site` (it installs the site's tools) and
