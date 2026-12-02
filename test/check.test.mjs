@@ -155,6 +155,14 @@ test('production: an empty url fails', async () => {
   ok(r.failures.includes('site.json "url" must be set before launch'), r.failures.join('\n'));
 });
 
+test('production: a url that is not https, or not a valid address, fails', async () => {
+  for (const url of ['http://joes.com', 'https://joes lawn.com']) {
+    const r = await check(PROD_FILES, { ...PROD_SITE, url });
+    equal(r.ok, false, url);
+    ok(r.failures.includes('site.json "url" must be a full address that starts with https://'), `${url}: ${r.failures.join('\n')}`);
+  }
+});
+
 test('production: no form endpoint is a warning, not a failure', async () => {
   const r = await check(PROD_FILES, { ...PROD_SITE, form: { endpoint: '' } });
   equal(r.ok, true);

@@ -166,8 +166,9 @@ export function runChecks({ distDir, site }) {
 
   if (!site.demo) {
     const url = String(site.url ?? '').trim();
+    // URL.canParse, as the build uses: an address it can't parse gets no canonical link or Astro `site`.
     if (url === '') fail('site.json "url" must be set before launch');
-    else if (!/^https?:\/\/[^\s/]+/i.test(url)) fail('site.json "url" must be a full address that starts with https://');
+    else if (!/^https:\/\//i.test(url) || !URL.canParse(url)) fail('site.json "url" must be a full address that starts with https://');
     else if (read('sitemap.xml') === null) fail('sitemap.xml is missing');
     if (String(site.form?.endpoint ?? '').trim() === '') {
       warnings.push('The contact form is off: set "form.endpoint" in site.json to turn it on');
