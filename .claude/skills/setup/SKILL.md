@@ -27,7 +27,7 @@ If the `Kit folder location` line is `!`, read it to him. It's a warning, not a 
 ## 1. Kit packages
 
 - Check: `Kit packages` is `✓`.
-- Do: `npm install`
+- Do: `npm ci` (it installs exactly the versions the kit lists and changes no kit file)
 - Verify: it ends without an error (lines starting "npm error" or "npm ERR!"). On an error, see
   `docs/TROUBLESHOOTING.md#npm-errors`.
 

@@ -68,7 +68,7 @@ async function main() {
     check(`Node ${MIN_NODE} or newer`, SETUP_MD, () => compareVersions(process.versions.node, MIN_NODE) >= 0),
     check('Git', SETUP_MD, () => exitsZero('git', ['--version'])),
     check('GitHub CLI', SETUP_MD, () => exitsZero('gh', ['--version'])),
-    check('Kit packages', 'npm install', wranglerPinned),
+    check('Kit packages', 'npm ci', wranglerPinned),
     check('Screenshot browser', 'npx playwright install chromium', browserInstalled),
     check(`Map scraper ${SCRAPER_VERSION}`, 'node scripts/get-scraper.mjs', () => installedOk(scraperPath(), SHA256)),
     check('Design skill', 'node scripts/get-impeccable.mjs', () => existsSync(join(ROOT, '.claude', 'skills', 'impeccable', 'SKILL.md'))),

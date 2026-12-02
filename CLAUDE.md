@@ -34,7 +34,9 @@ built-in command with a similar name that does something else.
   commands the skills name). Any other form (a `./` in front, backslashes, a full path) makes him answer a
   permission prompt.
 - Use the Bash tool when it exists. Otherwise use PowerShell; the commands are the same.
-- Long commands (logins, map searches, the smoke test) run with `run_in_background`, so you can keep talking.
+- Long commands run in the background (`run_in_background`), or with a 10-minute timeout: logins, map searches,
+  the smoke test, `npm ci`, `npx playwright install chromium`, `new-site` (it installs the site's tools) and
+  `deploy-site`.
 - Run the design skill through its launcher with this relative path:
   `.claude/skills/impeccable/scripts/impeccable <command>`.
 
@@ -43,9 +45,9 @@ built-in command with a similar name that does something else.
 - **Only businesses with no website.** A Facebook page or a directory listing doesn't count as a website. A
   business with its own website, even a dead or parked one, is out of scope: say so and stop.
 - **Only sourced facts on a site.** Every fact on a demo comes from the business's public listing, its own
-  social page, or the owner (told to him), with the source written down in `FACTS.md`. Anything else (services nobody listed, years in
-  business, licenses, insurance, prices, free quotes, owner names) goes on the "Ask the owner" list and stays
-  off the site.
+  social page, or the owner (told to him), with the source written down in `FACTS.md`. Anything else
+  (services nobody listed, years in business, licenses, insurance, prices, free quotes, owner names) goes on
+  the "Ask the owner" list and stays off the site.
 - **Never say "live" before a `LIVE` line.** A site is live only when `node scripts/deploy-site.mjs <slug>`
   has printed `LIVE <url>`.
 - **No outreach and no selling.** Never text, email or contact a business, and never set up anything automated
@@ -55,7 +57,8 @@ built-in command with a similar name that does something else.
   anywhere, or upload it anywhere except the private GitHub repo `/handoff` makes for one site.
 - **Logins are private.** Never repeat an email, account name or account id that a login command prints. Say
   only "logged in" or "not logged in".
-- **Permission prompts.** If Claude Code asks permission for something outside this kit's work, tell him to
-  answer No and ask his partner. Never ask him to approve a command the kit didn't tell you to run.
+- **Permission prompts.** The kit's work is a command this file, SETUP.md or a skill tells you to run. If
+  Claude Code asks permission for anything else, tell him to answer No and ask his partner. Never ask him to
+  approve a command the kit didn't tell you to run.
 - **When something fails**, read `docs/TROUBLESHOOTING.md` and follow the part about it before trying anything
   else. If it still fails, tell him to show the lines to his partner.

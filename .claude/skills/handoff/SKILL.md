@@ -49,6 +49,8 @@ Then a last section, **Delete the demo project once your partner says his versio
 >
 > `cd "$HOME\local-site-kit"; npx.cmd wrangler pages project delete <slug>`
 >
+> When it asks if you're sure you want to delete it, type y and press Enter.
+>
 > Or ask Claude in the kit folder to run `npx wrangler pages project delete <slug>`.
 
 (Write the real slug in place of `<slug>` in both commands.)

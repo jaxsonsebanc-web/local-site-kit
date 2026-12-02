@@ -36,7 +36,7 @@ function agentTextFiles() {
 }
 
 const INNER = [
-  'npm install *', 'npm run *', 'node scripts/*', 'node --version',
+  'npm ci *', 'npm run *', 'node scripts/*', 'node --version',
   'npx wrangler *', 'npx astro *', 'npx playwright *',
   'git status *', 'git add *', 'git commit *', 'git pull *', 'git push *', 'git init *', 'git clone *', 'git log *',
   'git diff *', 'git --version',

@@ -22,7 +22,7 @@ Run `git pull`.
 
 Run these one at a time, waiting for each:
 
-1. `npm install`
+1. `npm ci`
 2. `node scripts/get-scraper.mjs`
 3. `node scripts/get-impeccable.mjs`
 4. `npm run doctor`
@@ -36,5 +36,5 @@ in plain words, and do the fix. A `✖` from any step: relay it with its next st
 If `git pull` brought anything new, run `git log --oneline ORIG_HEAD..HEAD` and sum the changes up in two or
 three plain sentences: what he'll notice, not how it works. Skip this when it was already up to date.
 
-Then run `git diff --stat ORIG_HEAD HEAD`. If it lists `CLAUDE.md` or anything in `.claude/`, tell him to restart Claude so the new version
-loads: type `/exit`, then paste `cd "$HOME\local-site-kit"; claude`.
+Then run `git diff --name-only ORIG_HEAD HEAD`. If it lists `CLAUDE.md` or anything in `.claude/`, tell him to
+restart Claude so the new version loads: type `/exit`, then paste `cd "$HOME\local-site-kit"; claude`.

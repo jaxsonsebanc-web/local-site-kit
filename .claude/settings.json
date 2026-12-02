@@ -5,7 +5,7 @@
     "allow": [
       "WebSearch",
       "WebFetch",
-      "Bash(npm install *)",
+      "Bash(npm ci *)",
       "Bash(npm run *)",
       "Bash(node scripts/*)",
       "Bash(node --version)",
@@ -31,7 +31,7 @@
       "Bash(gh api user *)",
       "Bash(gh api -X PUT repos/*/collaborators/*)",
       "Bash(.claude/skills/impeccable/scripts/impeccable *)",
-      "PowerShell(npm install *)",
+      "PowerShell(npm ci *)",
       "PowerShell(npm run *)",
       "PowerShell(node scripts/*)",
       "PowerShell(node --version)",

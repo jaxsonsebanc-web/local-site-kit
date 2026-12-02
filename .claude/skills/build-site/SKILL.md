@@ -9,7 +9,8 @@ argument-hint: "<business name or phone> [what to change]"
 What he typed after `/build-site`: `$ARGUMENTS`
 
 Run every command from the kit folder, one per tool call, exactly as written here. `<slug>` is the site's
-folder name: the business name in lowercase letters, numbers and dashes, at most 58 characters
+folder name. A site that already exists keeps its folder name (step 1 finds it). For a new site, make it from
+the business name in lowercase letters, numbers and dashes, at most 58 characters
 (`Bob's Lawn Care` → `bobs-lawn-care`). The site lives in `workspace/sites/<slug>/`.
 
 ## 1. Find the business
@@ -22,7 +23,21 @@ Run `node scripts/lead-info.mjs --find "<name or phone>"`.
 - Several matches: it lists them. Ask him which one, then run it again with that one's phone number.
 - No match: tell him, and ask for the exact name or the phone number from his call sheet.
 
-If `workspace/sites/<slug>/` already exists, this is a **change round**: go to step 10.
+Then look for a site he already started for this business: a folder in `workspace/sites/` whose `site.json`
+has its name or phone. If there is one, its folder name is `<slug>` from here on; never start a second site.
+
+- Its slug has a row in `workspace/sites/index.csv`: the site has been live, so this is a **change round**. Go
+  to step 10.
+- No row: an **unfinished build**. Tell him in one line ("This one was started earlier; picking up where it
+  stopped."), skip step 3, and carry on at the first of these that isn't done:
+  1. `FACTS.md` is missing: step 4.
+  2. `src/assets/photos/photos.json` is still `{}` while FACTS.md lists photos, or a photo's `alt` is empty:
+     step 5.
+  3. `DESIGN.md` is missing: step 6.
+  4. A `data-starter` is still anywhere in `src/`: step 7.
+  5. Otherwise: step 7's `check-site`, then on through steps 8 and 9.
+
+  Do step 2 first, as for any build.
 
 ## 2. Make sure it still has no website
 
@@ -39,9 +54,10 @@ If `workspace/sites/<slug>/` already exists, this is a **change round**: go to s
 
 ## 3. Make the site folder
 
-Run `node scripts/new-site.mjs <slug> --lead <id>` with `<id>` = `candidate.id`. It copies the template, fills
-`site.json` with the name, trade, phone, town, address, rating and review count, and installs the site's tools
-(a minute or two). Read `workspace/sites/<slug>/SITE-NOTES.md` once: it says where everything lives.
+Only for a new site (step 1 found no folder). Run `node scripts/new-site.mjs <slug> --lead <id>` with `<id>` =
+`candidate.id`. It copies the template, fills `site.json` with the name, trade, phone, town, address, rating
+and review count, and installs the site's tools (a minute or two). Read `workspace/sites/<slug>/SITE-NOTES.md`
+once: it says where everything lives.
 
 ## 4. Write down the facts
 
@@ -68,7 +84,7 @@ and mark the cut with `…`; change nothing else.
 
 ## 5. Photos
 
-Run `node scripts/get-photos.mjs <slug> <photo address> <photo address>` with the `image` address of each
+Run `node scripts/get-photos.mjs <slug> "<photo address>" "<photo address>"` with the `image` address of each
 entry in `raw.images` (and photos from the business's social page, if WebFetch reached it). Then open
 `workspace/sites/<slug>/src/assets/photos/photos.json` and fill every photo's `alt` with what it shows.
 
