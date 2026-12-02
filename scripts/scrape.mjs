@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseCsv } from './lib/csv.mjs';
 import { configProblems, parseTownState, readConfig } from './lib/config.mjs';
+import { localDate } from './lib/dates.mjs';
 import { CONFIG_PATH, ROOT, newRunDir, scraperPath } from './lib/paths.mjs';
 import { buildQueries, etaMinutes, scraperArgs } from './lib/queries.mjs';
 import { fail, run } from './lib/run.mjs';
@@ -58,11 +59,6 @@ function countRows(path) {
 function shown(path) {
   const rel = relative(ROOT, path);
   return rel.startsWith('..') || isAbsolute(rel) ? path : rel;
-}
-
-function today(now = new Date()) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
 function parseTowns(text) {
@@ -178,7 +174,7 @@ async function main() {
   }
 
   const queries = buildQueries({ trades: trades.map((t) => t.label), places });
-  const runDir = newRunDir(today(), places[0].slug);
+  const runDir = newRunDir(localDate(), places[0].slug);
   const queriesPath = join(runDir, 'queries.txt');
   const resultsPath = join(runDir, 'raw.csv');
   const logPath = join(runDir, 'scrape.log');
