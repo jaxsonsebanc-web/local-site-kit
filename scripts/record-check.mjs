@@ -6,12 +6,11 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { OUTCOMES, applyBatch, readChecks, writeJsonAtomic } from './lib/checks.mjs';
+import { applyBatch, readChecks, writeJsonAtomic } from './lib/checks.mjs';
 import { readCsvObjects } from './lib/csv.mjs';
 import { localDate } from './lib/dates.mjs';
 import { chooseRunDir } from './lib/leads.mjs';
 import { LEADS_DIR } from './lib/paths.mjs';
-import { normalizePhone } from './lib/phone.mjs';
 import { fail } from './lib/run.mjs';
 
 const USAGE = 'Run it like: node scripts/record-check.mjs --batch checks.json';
@@ -32,15 +31,6 @@ function readBatch(path) {
   }
 }
 
-/** How many checks of each outcome the batch holds, counting an id once however often it appears. */
-function tally(batch) {
-  const last = new Map();
-  for (const item of batch) last.set(normalizePhone(String(item.id)) ?? String(item.id).trim(), item.outcome);
-  const counts = Object.fromEntries(OUTCOMES.map((o) => [o, 0]));
-  for (const outcome of last.values()) counts[outcome]++;
-  return { total: last.size, counts };
-}
-
 async function main() {
   let values;
   let positionals;
@@ -59,8 +49,11 @@ async function main() {
   let checks;
   try {
     checks = readChecks(runDir);
-  } catch {
-    return fail('The saved checks for this search are damaged and cannot be read.', `Move ${join(runDir, 'checks.json')} somewhere else, then run this again.`);
+  } catch (err) {
+    if (err.code === 'CHECKS_DAMAGED') {
+      return fail('The saved checks for this search are damaged and cannot be read.', `Move ${err.path} somewhere else, then run this again.`);
+    }
+    return fail(`I could not read the saved checks in ${join(runDir, 'checks.json')}.`, 'Close checks.json if it is open in another program, then run this again.');
   }
   const ids = new Set(readCsvObjects(join(runDir, 'candidates.csv')).map((c) => c.id));
 
@@ -77,7 +70,8 @@ async function main() {
     return fail('I could not save the checks.', 'Close checks.json if it is open in another program, then run this again.');
   }
 
-  const { total, counts } = tally(batch);
+  const { counts } = result;
+  const total = counts.confirmed_no_site + counts.has_site + counts.unsure;
   console.log(`✓ Saved ${total} ${total === 1 ? 'check' : 'checks'}: ${counts.confirmed_no_site} no website, ${counts.has_site} has a website, ${counts.unsure} unsure.`);
 }
 

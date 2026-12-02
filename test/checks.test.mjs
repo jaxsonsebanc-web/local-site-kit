@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { OUTCOMES, applyBatch, readChecks } from '../scripts/lib/checks.mjs';
+import { holdOpen } from './fixtures/hold-open.mjs';
 import { cand, makeRun, tempWorkspace } from './fixtures/make-run.mjs';
 
 const CLI = resolve(import.meta.dirname, '../scripts/record-check.mjs');
@@ -62,6 +63,20 @@ test('applyBatch rejects a batch that is not a non-empty list', () => {
   equal(applyBatch({}, [], IDS, TODAY).errors.length, 1);
 });
 
+test('applyBatch counts what it applied by outcome, once per id however the id is written', () => {
+  const zero = { confirmed_no_site: 0, has_site: 0, unsure: 0 };
+  const { counts, errors } = applyBatch({}, [
+    { id: '7655550100', outcome: 'unsure', evidence: 'blocked' },
+    { id: '765-555-0100', outcome: 'confirmed_no_site', evidence: 'nothing found' }, // same lead, the later one wins
+    { id: 7655550101, outcome: 'has_site', evidence: 'bob.example' },
+  ], IDS, TODAY);
+  deepEqual(errors, []);
+  deepEqual(counts, { ...zero, confirmed_no_site: 1, has_site: 1 });
+  // Nothing applied, nothing counted.
+  deepEqual(applyBatch({}, [{ id: '7655550100', outcome: 'maybe', evidence: 'x' }], IDS, TODAY).counts, zero);
+  deepEqual(applyBatch({}, [], IDS, TODAY).counts, zero);
+});
+
 test('readChecks: a missing file is empty, a damaged file says so', async () => {
   const { ws, leads } = await tempWorkspace();
   try {
@@ -75,6 +90,7 @@ test('readChecks: a missing file is empty, a damaged file says so', async () => 
       err = e;
     }
     equal(err?.code, 'CHECKS_DAMAGED');
+    equal(err?.path, join(dir, 'checks.json')); // so a CLI can say which file to move
   } finally {
     await rm(ws, { recursive: true, force: true });
   }
@@ -121,6 +137,47 @@ test('CLI: a single check says "1 check", and an explicit run folder works', asy
     const r = cli(ws, [dir, '--batch', batch]);
     equal(r.status, 0, r.stderr);
     ok(r.stdout.includes('Saved 1 check: 0 no website, 0 has a website, 1 unsure.'), r.stdout);
+  } finally {
+    await rm(ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: one lead named twice in a batch is one check, counted by its last outcome', async () => {
+  const { ws, batch } = await setup();
+  try {
+    await writeFile(batch, JSON.stringify([
+      { id: '7655550100', outcome: 'unsure', evidence: 'blocked' },
+      { id: '(765) 555-0100', outcome: 'confirmed_no_site', evidence: 'nothing found' },
+    ]));
+    const r = cli(ws, ['--batch', batch]);
+    equal(r.status, 0, r.stderr);
+    equal(r.stdout, '✓ Saved 1 check: 1 no website, 0 has a website, 0 unsure.\n');
+  } finally {
+    await rm(ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a damaged checks.json says move it; one held open by another program says close it', async () => {
+  const { ws, dir, batch } = await setup();
+  try {
+    await writeFile(batch, JSON.stringify([{ id: '7655550100', outcome: 'has_site', evidence: 'ok' }]));
+    const checksPath = join(dir, 'checks.json');
+    await writeFile(checksPath, '{nope');
+    let r = cli(ws, ['--batch', batch]);
+    equal(r.status, 1);
+    equal(r.stderr, `✖ The saved checks for this search are damaged and cannot be read.\n→ Move ${checksPath} somewhere else, then run this again.\n`);
+
+    await writeFile(checksPath, '{}\n');
+    const release = await holdOpen(checksPath, 'None');
+    try {
+      r = cli(ws, ['--batch', batch]);
+    } finally {
+      await release();
+    }
+    equal(r.status, 1);
+    ok(r.stderr.startsWith('✖') && !r.stderr.includes('damaged'), r.stderr);
+    ok(r.stderr.endsWith('→ Close checks.json if it is open in another program, then run this again.\n'), r.stderr);
+    equal(await readFile(checksPath, 'utf8'), '{}\n');
   } finally {
     await rm(ws, { recursive: true, force: true });
   }

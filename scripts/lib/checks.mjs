@@ -14,11 +14,15 @@ function isRealDate(text) {
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 }
 
-/** checks.json of a run, keyed by id: {outcome, evidence, checkedOn}. A missing file is {}. */
+/**
+ * checks.json of a run, keyed by id: {outcome, evidence, checkedOn}. A missing file is {}.
+ * A damaged one throws code CHECKS_DAMAGED with its path; a file that cannot be read throws the read error.
+ */
 export function readChecks(runDir) {
+  const path = join(runDir, 'checks.json');
   let text;
   try {
-    text = readFileSync(join(runDir, 'checks.json'), 'utf8');
+    text = readFileSync(path, 'utf8');
   } catch (err) {
     if (err.code === 'ENOENT') return {};
     throw err;
@@ -32,6 +36,7 @@ export function readChecks(runDir) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     const err = new Error('The saved checks file is damaged and cannot be read.');
     err.code = 'CHECKS_DAMAGED';
+    err.path = path;
     throw err;
   }
   return parsed;
@@ -55,16 +60,26 @@ export function writeJsonAtomic(path, value) {
   }
 }
 
+/** {confirmed_no_site, has_site, unsure}: how many of the given outcomes there are of each. */
+function countOutcomes(outcomes) {
+  const counts = Object.fromEntries(OUTCOMES.map((o) => [o, 0]));
+  for (const outcome of outcomes) counts[outcome]++;
+  return counts;
+}
+
 /**
  * Applies a batch of {id, outcome, evidence, checkedOn?} to checks without changing the input.
  * Any problem means nothing is applied: checks comes back as an unchanged copy and errors lists every problem.
+ * counts says how many leads it applied of each outcome; a lead named twice counts once, by its later outcome.
  */
 export function applyBatch(checks, batch, candidateIds, today) {
   const unchanged = { ...checks };
+  const none = countOutcomes([]);
   if (!Array.isArray(batch) || batch.length === 0) {
-    return { checks: unchanged, errors: ['the batch has to be a list with at least one check in it'] };
+    return { checks: unchanged, errors: ['the batch has to be a list with at least one check in it'], counts: none };
   }
   const next = { ...checks };
+  const applied = new Map(); // id -> outcome, the later item winning
   const errors = [];
   batch.forEach((item, i) => {
     const where = `item ${i + 1}`;
@@ -94,6 +109,7 @@ export function applyBatch(checks, batch, candidateIds, today) {
       return;
     }
     next[id] = { outcome: item.outcome, evidence, checkedOn };
+    applied.set(id, item.outcome);
   });
-  return errors.length ? { checks: unchanged, errors } : { checks: next, errors };
+  return errors.length ? { checks: unchanged, errors, counts: none } : { checks: next, errors, counts: countOutcomes(applied.values()) };
 }
