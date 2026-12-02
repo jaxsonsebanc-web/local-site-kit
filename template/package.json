@@ -1,0 +1,20 @@
+{
+  "name": "lsk-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "astro build && node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.4.14",
+    "tailwindcss": "4.3.5"
+  }
+}

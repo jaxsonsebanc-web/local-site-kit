@@ -1,0 +1,42 @@
+---
+import { Image } from 'astro:assets';
+import { site, telHref } from '../../lib/site.mjs';
+import { photos } from '../../lib/photos.mjs';
+
+const tel = telHref(site.phone);
+const photo = photos[0];
+---
+
+{
+  site.name && (
+    <section id="hero" data-starter class="mx-auto grid max-w-5xl gap-8 px-5 py-16 md:grid-cols-2 md:items-center">
+      <div>
+        <p class="text-muted">
+          {site.trade} in {site.town}, {site.state}
+        </p>
+        <h1 class="mt-2 text-4xl font-bold">{site.name}</h1>
+        {site.description && <p class="mt-4 text-lg">{site.description}</p>}
+        {site.rating > 0 && site.reviewCount > 0 && (
+          <p class="mt-4">
+            {site.rating} stars from {site.reviewCount} reviews
+          </p>
+        )}
+        {tel && (
+          <a href={tel} class="mt-6 inline-flex min-h-12 items-center rounded bg-accent px-5 font-semibold text-accent-ink">
+            Call {site.phone}
+          </a>
+        )}
+      </div>
+      {photo && (
+        <Image
+          src={photo.src}
+          alt={photo.alt}
+          widths={[640, 1280]}
+          sizes="(min-width: 768px) 50vw, 100vw"
+          loading="eager"
+          class="w-full rounded"
+        />
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,19 @@
+---
+// The towns in site.json "serviceArea".
+import { site } from '../../lib/site.mjs';
+
+const towns = site.serviceArea ?? [];
+---
+
+{
+  towns.length > 0 && (
+    <section id="area" data-starter class="mx-auto max-w-5xl px-5 py-12">
+      <h2 class="text-2xl font-bold">Service area</h2>
+      <ul class="mt-6 flex flex-wrap gap-2">
+        {towns.map((t) => (
+          <li class="rounded border border-line px-3 py-1">{t}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}

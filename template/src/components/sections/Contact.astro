@@ -1,0 +1,22 @@
+---
+// Phone, address and (on a real site with form.endpoint set) the contact form.
+import { site, telHref } from '../../lib/site.mjs';
+import ContactForm from '../ContactForm.astro';
+
+const tel = telHref(site.phone);
+---
+
+{
+  tel && (
+    <section id="contact" data-starter class="mx-auto max-w-5xl px-5 py-12">
+      <h2 class="text-2xl font-bold">Contact</h2>
+      <p class="mt-4 text-lg">
+        <a href={tel} class="font-semibold underline">
+          {site.phone}
+        </a>
+      </p>
+      {site.address && <p class="mt-2 text-muted">{site.address}</p>}
+      <ContactForm />
+    </section>
+  )
+}

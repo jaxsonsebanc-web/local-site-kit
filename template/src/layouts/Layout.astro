@@ -1,0 +1,28 @@
+---
+import '../styles/global.css';
+import { site } from '../lib/site.mjs';
+import CallButton from '../components/CallButton.astro';
+
+const title = `${site.name} | ${site.trade} in ${site.town}, ${site.state}`;
+const description =
+  site.description || `${site.trade} in ${site.town}, ${site.state}.${site.phone ? ` Call ${site.phone}.` : ''}`;
+// Demo: noindex. Real site ("demo": false): a canonical link to the real address instead.
+const canonical = !site.demo && URL.canParse(site.url) ? new URL(Astro.url.pathname, site.url).href : '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {site.demo && <meta name="robots" content="noindex, nofollow" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="pb-20 md:pb-0">
+    <slot />
+    <CallButton />
+  </body>
+</html>

@@ -1,0 +1,22 @@
+---
+// Each service: {name, description?}. Only services a public source lists.
+import { site } from '../../lib/site.mjs';
+
+const services = site.services ?? [];
+---
+
+{
+  services.length > 0 && (
+    <section id="services" data-starter class="mx-auto max-w-5xl px-5 py-12">
+      <h2 class="text-2xl font-bold">Services</h2>
+      <ul class="mt-6 grid gap-4 md:grid-cols-3">
+        {services.map((s) => (
+          <li class="rounded border border-line p-5">
+            <h3 class="font-semibold">{s.name}</h3>
+            {s.description && <p class="mt-2 text-muted">{s.description}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

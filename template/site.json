@@ -1,0 +1,19 @@
+{
+  "sample": true,
+  "demo": true,
+  "name": "Sample Lawn Care",
+  "trade": "Lawn care",
+  "phone": "(555) 555-0100",
+  "town": "Delphi",
+  "state": "IN",
+  "address": "",
+  "serviceArea": ["Delphi", "Flora"],
+  "hours": [{ "days": "Mon–Fri", "time": "7 AM–5 PM" }],
+  "rating": 4.8,
+  "reviewCount": 23,
+  "services": [{ "name": "Mowing" }],
+  "reviews": [],
+  "description": "",
+  "url": "",
+  "form": { "endpoint": "" }
+}

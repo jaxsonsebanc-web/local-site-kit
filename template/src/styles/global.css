@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Design tokens. Each site sets its own; the starter values are deliberately plain. */
+@theme {
+  --color-ink: #1c1c1c;
+  --color-muted: #5c5c5c;
+  --color-paper: #ffffff;
+  --color-line: #e4e4e4;
+  --color-accent: #2f5d3a;
+  --color-accent-ink: #ffffff;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-sans);
+  }
+}
