@@ -19,8 +19,9 @@ Run every command from the kit folder, one per tool call, exactly as written her
 Run `npm run doctor`. It prints one line per check: `✓` done, `✗` not done (with its fix), `!` a warning.
 It exits 1 when any line is `✗`. On a first run that's expected; don't treat it as a failure. Use its lines as
 the **check** for steps 1–4, 6 and 7 below. If the `Node`, `Git` or `GitHub CLI` line is `✗`, stop: those come
-from SETUP.md. Do SETUP.md's install step for the missing tool, then have him restart Claude (type `/exit`,
-then paste `cd "$HOME\local-site-kit"; claude`) and type `/setup` again.
+from SETUP.md. Do SETUP.md's install step for the missing tool, then have him restart in a new window, because
+the old window never sees the new tool: type `/exit`, close the PowerShell window, open a new one (Start → type
+PowerShell → Enter), paste `cd "$HOME\local-site-kit"; claude`, and type `/setup` again.
 
 If the `Kit folder location` line is `!`, read it to him. It's a warning, not a stop.
 

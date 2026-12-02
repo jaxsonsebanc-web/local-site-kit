@@ -135,19 +135,20 @@ or "npm ERR!".
 
 **The fix:**
 
-1. **Just installed it?** Windows only finds a new tool in a fresh window. Restart Claude: type `/exit`, then
-   paste this line:
+1. **Just installed it?** Windows only gives a new tool to PowerShell windows opened after the install, so
+   restarting Claude in the same window doesn't help. Type `/exit`, close the PowerShell window, open a new one
+   (Start → type PowerShell → Enter), and paste this line:
 
    ```powershell
    cd "$HOME\local-site-kit"; claude
    ```
 
-   Still not found? Close the PowerShell window, open a new one (Start → type PowerShell → Enter), and paste
-   the same line. Still not? Restart the computer and try once more.
+   Still not found? Restart the computer and try once more.
 2. **`claude` itself not found**, right after installing Claude Code: close the PowerShell window and open a
    new one. Then type `claude` again.
 3. **Never installed, or still missing after a restart:** Claude reads SETUP.md and does its install step for
-   the missing tool (Git, Node or the GitHub CLI), then you restart Claude as in step 1, and type `/setup`.
+   the missing tool (Git, Node or the GitHub CLI), then you restart in a new window as in step 1, and type
+   `/setup`.
 4. **Node is there but too old** (the doctor line names the version it needs): SETUP.md's install step
    upgrades it.
 

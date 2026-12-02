@@ -40,4 +40,5 @@ Otherwise, run `git log --oneline ORIG_HEAD..HEAD` and sum the changes up in two
 he'll notice, not how it works.
 
 Then run `git diff --name-only ORIG_HEAD HEAD`. If it lists `CLAUDE.md` or anything in `.claude/`, tell him to
-restart Claude so the new version loads: type `/exit`, then paste `cd "$HOME\local-site-kit"; claude`.
+restart Claude so the new version loads: type `/exit`, close the PowerShell window, open a new one (Start → type
+PowerShell → Enter), and paste `cd "$HOME\local-site-kit"; claude`.

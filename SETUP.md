@@ -85,19 +85,22 @@ Check it worked: `Test-Path "$HOME\local-site-kit\SETUP.md"` prints `True`.
 
 ## 5. The restart
 
-The new tools only work in a fresh start, and the kit's permissions only apply once Claude runs inside the
-kit folder. Tell him, in plain words:
+Windows only gives the new tools to PowerShell windows opened after they were installed, and the kit's
+permissions only apply once Claude runs inside the kit folder. So the restart needs a new window. Tell him, in
+plain words:
 
-1. Type `/exit` and press Enter. Claude closes; the PowerShell window stays open.
-2. Paste this line and press Enter:
+1. Type `/exit` and press Enter. Claude closes.
+2. Close the PowerShell window.
+3. Open a new one (Start → type PowerShell → Enter).
+4. Paste this line and press Enter:
 
    ```powershell
    cd "$HOME\local-site-kit"; claude
    ```
 
-3. Claude asks whether you trust this folder. Choose **Yes**. (It lists the commands the kit allows; those are
+5. Claude asks whether you trust this folder. Choose **Yes**. (It lists the commands the kit allows; those are
    explained in docs/PERMISSIONS.md.)
-4. Type `/setup` and press Enter.
+6. Type `/setup` and press Enter.
 
 That's the end of this file. `/setup` installs the rest, helps him make the Cloudflare and GitHub accounts,
 logs in to both, runs a real test, and ends with a check-up.

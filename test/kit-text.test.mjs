@@ -291,3 +291,24 @@ test('/find-leads more filters the latest search first when it has no candidates
   ok(more.includes('candidates.csv'), 'the `more` bullet checks the search for candidates.csv');
   ok(/step 3[\s\S]*step 4/.test(more), 'the `more` bullet does step 3 (the filter) before step 4 when it is missing');
 });
+
+test('every restart closes the PowerShell window and opens a new one before starting Claude again', () => {
+  // Windows gives a newly installed tool's PATH only to windows opened after the install: `claude` started again
+  // from the old window still has the old PATH, so node, npm and gh stay missing.
+  const restartLine = 'cd "$HOME\\local-site-kit"; claude';
+  let restarts = 0;
+  for (const file of agentTextFiles()) {
+    const text = textOf(file);
+    ok(!/stays open/i.test(text), `${file} says the PowerShell window stays open`);
+    for (const { index } of text.matchAll(/\/exit\b/g)) {
+      const end = text.indexOf(restartLine, index);
+      ok(end !== -1, `${file}: a \`/exit\` restart has no \`${restartLine}\` after it`);
+      const steps = text.slice(index, end);
+      // \s+ between words: the wording may wrap onto the next line.
+      ok(/close\s+the\s+PowerShell\s+window/i.test(steps), `${file}: a \`/exit\` restart does not close the PowerShell window first`);
+      ok(/open\s+a\s+new\s+one\s+\(Start\s+→\s+type\s+\*?PowerShell\*?\s+→\s+Enter\)/i.test(steps), `${file}: a \`/exit\` restart does not say how to open a new window`);
+      restarts++;
+    }
+  }
+  ok(restarts >= 4, `expected the restarts in SETUP.md, TROUBLESHOOTING.md and the setup and update skills, found ${restarts}`);
+});
