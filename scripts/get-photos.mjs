@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // Usage: node scripts/get-photos.mjs <slug> <photo address>...
-// Downloads each photo (jpeg, png or webp, up to 10 MB) into the site's src/assets/photos/ as photo-<n>.<ext>,
+// Downloads each photo (jpeg, png or webp, up to 10 MB, at least 300 px wide) into the site's src/assets/photos/ as photo-<n>.<ext>,
 // and notes where it came from in photos.json. Fill in each photo's "alt" there afterwards.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fail, failSoft } from './lib/run.mjs';
-import { nextPhotoNumber, photoExtension, requireSite } from './lib/sites.mjs';
+import { nextPhotoNumber, photoExtension, photoSize, requireSite } from './lib/sites.mjs';
 
 const USAGE = 'Run it like: node scripts/get-photos.mjs bobs-lawn-care https://example.invalid/photo.jpg';
 const MAX_BYTES = 10 * 1024 * 1024;
+// Narrower than this is too small to show: a real listing's Street View thumbnail came in at 224×298, its own photo
+// at 471×298.
+const MIN_WIDTH = 300;
 
 /** The photo's bytes and file extension, or {skip: <why>}. The size is checked on the bytes actually received. */
 async function download(url) {
@@ -55,7 +58,13 @@ async function download(url) {
   } catch {
     return { skip: 'download was cut off' };
   }
-  return { bytes: Buffer.concat(chunks), ext };
+  const bytes = Buffer.concat(chunks);
+  const size = photoSize(bytes);
+  if (!size) return { skip: 'not a photo the kit can read' };
+  if (size.width < MIN_WIDTH) {
+    return { skip: `too small for the site (${size.width}×${size.height}; a photo needs to be at least ${MIN_WIDTH} px wide)` };
+  }
+  return { bytes, ext };
 }
 
 async function main() {

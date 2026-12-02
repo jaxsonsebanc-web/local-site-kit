@@ -5,7 +5,8 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { copyTemplate, nextPhotoNumber, photoExtension, prefillSiteJson, shotStamp, siteDir } from '../scripts/lib/sites.mjs';
+import { crc32, deflateSync } from 'node:zlib';
+import { copyTemplate, nextPhotoNumber, photoExtension, photoSize, prefillSiteJson, shotStamp, siteDir } from '../scripts/lib/sites.mjs';
 import { serveDir } from '../scripts/lib/serve.mjs';
 import { makeSiteFolder } from '../scripts/new-site.mjs';
 import { run } from '../scripts/lib/run.mjs';
@@ -21,6 +22,42 @@ const candidate = (o = {}) => ({
   id: '5555550142', name: 'Fake Mowing Co', category: 'Lawn care service', phone: '(555) 555-0142', town: 'Testville', state: 'IN',
   address: '1 Test St, Testville, IN 46000', rating: '4.500000', reviews: '12', website: '', kind: 'no_site', mapsLink: '', cid: '1', trade: 'lawn care', ...o,
 });
+
+/** A real, blank PNG of the given size. */
+function png(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 0, 0, 0, 0], 8); // 8-bit greyscale
+  const rows = Buffer.alloc((width + 1) * height); // each row: filter byte 0, then black pixels
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+/** The start of a JPEG: an APP0 segment, then a baseline frame header with the size. */
+function jpegHead(width, height, sof = 0xc0) {
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+  const sofSeg = Buffer.from([0xff, sof, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sofSeg]);
+}
+
+/** A RIFF/WEBP file holding one chunk. */
+function webp(fourcc, payload) {
+  const head = Buffer.alloc(20);
+  head.write('RIFF', 0, 'latin1');
+  head.writeUInt32LE(12 + payload.length, 4);
+  head.write('WEBP', 8, 'latin1');
+  head.write(fourcc, 12, 'latin1');
+  head.writeUInt32LE(payload.length, 16);
+  return Buffer.concat([head, payload]);
+}
 
 /** A temp folder with a space and an accent in its name; cleaned up with async rm. */
 async function withTemp(fn) {
@@ -253,7 +290,7 @@ test('get-photos saves a photo as photo-<n>.<ext> and skips a page that is not a
     equal(made.code, 0, made.stderr);
     const www = join(tmp, 'www');
     await mkdir(www);
-    await cp(PIXEL, join(www, 'pixel.png'));
+    await writeFile(join(www, 'pixel.png'), png(480, 320));
     await writeFile(join(www, 'page.html'), '<p>hi</p>');
     const server = await serveDir(www);
     try {
@@ -264,7 +301,7 @@ test('get-photos saves a photo as photo-<n>.<ext> and skips a page that is not a
       ok(existsSync(join(photos, 'photo-1.png')));
       equal(existsSync(join(photos, 'photo-2.png')), false);
       deepEqual(JSON.parse(readFileSync(join(photos, 'photos.json'), 'utf8')), { 'photo-1.png': { alt: '', source: `${server.url}/pixel.png` } });
-      ok(readFileSync(join(photos, 'photo-1.png')).equals(readFileSync(PIXEL)));
+      ok(readFileSync(join(photos, 'photo-1.png')).equals(png(480, 320)));
 
       const second = await cli('get-photos.mjs', ['demo-photos', `${server.url}/pixel.png`], tmp, git);
       equal(second.code, 0, second.stderr);
@@ -275,6 +312,57 @@ test('get-photos saves a photo as photo-<n>.<ext> and skips a page that is not a
       equal(none.code, 1);
       match(none.stderr, /not a photo/);
       match(none.stderr, /\n→ /);
+    } finally {
+      await server.close();
+    }
+  }));
+
+test('photoSize reads the width and height of a png, jpeg or webp, and gives null for anything else', () => {
+  deepEqual(photoSize(png(471, 298)), { width: 471, height: 298 });
+  deepEqual(photoSize(readFileSync(PIXEL)), { width: 1, height: 1 });
+  deepEqual(photoSize(jpegHead(224, 298)), { width: 224, height: 298 });
+  deepEqual(photoSize(jpegHead(1600, 1200, 0xc2)), { width: 1600, height: 1200 }); // progressive
+  // Lossy webp: frame tag, start code 9d 01 2a, then 14-bit width and height.
+  const vp8 = Buffer.from([0, 0, 0, 0x9d, 0x01, 0x2a, 0, 0, 0, 0]);
+  vp8.writeUInt16LE(640, 6);
+  vp8.writeUInt16LE(480, 8);
+  deepEqual(photoSize(webp('VP8 ', vp8)), { width: 640, height: 480 });
+  // Lossless webp: 0x2f, then width-1 and height-1 in 14 bits each.
+  const vp8l = Buffer.alloc(5);
+  vp8l[0] = 0x2f;
+  vp8l.writeUInt32LE((800 - 1) | ((600 - 1) << 14), 1);
+  deepEqual(photoSize(webp('VP8L', vp8l)), { width: 800, height: 600 });
+  // Extended webp: flags, then width-1 and height-1 in 24 bits each.
+  const vp8x = Buffer.alloc(10);
+  vp8x.writeUIntLE(1920 - 1, 4, 3);
+  vp8x.writeUIntLE(1080 - 1, 7, 3);
+  deepEqual(photoSize(webp('VP8X', vp8x)), { width: 1920, height: 1080 });
+  equal(photoSize(Buffer.from('<p>hi</p>')), null);
+  equal(photoSize(Buffer.alloc(0)), null);
+  equal(photoSize(jpegHead(300, 200).subarray(0, 24)), null); // cut off before the size
+});
+
+test('get-photos skips a photo under 300 px wide, like the Street View thumbnail on a listing, and says so in one line', () =>
+  withTemp(async (tmp) => {
+    const git = await gitConfig(tmp, true);
+    const made = await cli('new-site.mjs', ['demo-small', '--no-install'], tmp, git);
+    equal(made.code, 0, made.stderr);
+    const www = join(tmp, 'www');
+    await mkdir(www);
+    await writeFile(join(www, 'street.png'), png(224, 298)); // the size of a real listing's Street View thumbnail
+    await writeFile(join(www, 'shop.png'), png(471, 298)); // the size of that listing's own photo
+    const server = await serveDir(www);
+    try {
+      const r = await cli('get-photos.mjs', ['demo-small', `${server.url}/street.png`, `${server.url}/shop.png`], tmp, git);
+      equal(r.code, 0, r.stderr);
+      equal(r.stderr, `! Skipped ${server.url}/street.png: too small for the site (224×298; a photo needs to be at least 300 px wide).\n`);
+      const photos = join(tmp, 'sites', 'demo-small', 'src', 'assets', 'photos');
+      deepEqual(JSON.parse(readFileSync(join(photos, 'photos.json'), 'utf8')), { 'photo-1.png': { alt: '', source: `${server.url}/shop.png` } });
+
+      const tiny = await cli('get-photos.mjs', ['demo-small', `${server.url}/street.png`], tmp, git);
+      equal(tiny.code, 1);
+      match(tiny.stderr, /too small for the site/);
+      match(tiny.stderr, /\n→ /);
     } finally {
       await server.close();
     }

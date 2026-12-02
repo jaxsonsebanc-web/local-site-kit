@@ -467,3 +467,11 @@ test('/find-leads counts a search that worked but never mentions the business as
   ok(!/nothing usable|you can't tell,/.test(unsure), 'unsure no longer has the catch-all wording');
   ok(/failed/.test(unsure) && /no results/.test(unsure) && /can't tell whether/.test(unsure), 'unsure is only a failed or empty search, or a possible own site');
 });
+
+test('/build-site leaves the Street View entry of raw.images off the photos, and expects small photos skipped', () => {
+  // A real listing's raw.images was [{"title":"All",…},{"title":"Street View & 360°",…}]; Task 12 put the second on a demo.
+  const text = textOf('.claude/skills/build-site/SKILL.md');
+  const step5 = text.slice(text.indexOf('## 5.'), text.indexOf('## 6.'));
+  ok(/except one whose `title` is "Street View & 360°"/.test(step5), 'step 5 leaves out the Street View entry by its title');
+  ok(/under 300 px wide/.test(step5), 'step 5 says get-photos skips small photos');
+});

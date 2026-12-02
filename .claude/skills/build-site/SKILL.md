@@ -85,8 +85,10 @@ and mark the cut with `…`; change nothing else.
 ## 5. Photos
 
 Run `node scripts/get-photos.mjs <slug> "<photo address>" "<photo address>"` with the `image` address of each
-entry in `raw.images` (and photos from the business's social page, if WebFetch reached it). Then open
-`workspace/sites/<slug>/src/assets/photos/photos.json` and fill every photo's `alt` with what it shows.
+entry in `raw.images` except one whose `title` is "Street View & 360°" (a street photo, not the business's own),
+and photos from the business's social page, if WebFetch reached it. It skips any photo under 300 px wide and
+says so: that's expected, leave it out. Then open `workspace/sites/<slug>/src/assets/photos/photos.json` and
+fill every photo's `alt` with what it shows.
 
 No usable photos? The design works on type and color alone. Never use AI-made or stock images posing as
 the business's work.
