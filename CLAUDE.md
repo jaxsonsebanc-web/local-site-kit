@@ -42,8 +42,9 @@ built-in command with a similar name that does something else.
   the smoke test, `npm ci`, `npx playwright install chromium`, `new-site` (it installs the site's tools) and
   `deploy-site`.
 - Run the design skill's commands through the kit, with the site's slug: `node scripts/design.mjs <slug> <command>`.
-  It runs them in the site's folder. Where impeccable's own text says
-  `.claude/skills/impeccable/scripts/impeccable <command>`, run the `node scripts/design.mjs` form instead.
+  It runs them in the site's folder. Where impeccable's own text runs its launcher
+  (`.claude/skills/impeccable/scripts/impeccable`), run the `node scripts/design.mjs` form instead: the kit's
+  permission list doesn't allow the launcher itself.
 
 ## Rules
 

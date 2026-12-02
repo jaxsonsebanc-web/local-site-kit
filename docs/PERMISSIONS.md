@@ -50,7 +50,7 @@ The kit itself:
 - `npm ci`: installs the kit's packages, exactly the versions the kit lists.
 - `npm run doctor`: the check-up.
 - `node scripts/` followed by a script's name: runs one of the kit's own scripts (map search, call sheet,
-  building, saving and putting a site live).
+  building, picking a site's look with the design skill, saving and putting a site live).
 
 Building and showing sites:
 - `npx wrangler login` and `npx wrangler whoami`: log in to your Cloudflare account with Cloudflare's tool, and
@@ -58,8 +58,6 @@ Building and showing sites:
 - `npx wrangler pages project delete` followed by a site's name: removes that demo site from your Cloudflare
   account, when you ask for it after your partner's version is live (`/handoff` explains).
 - `npx playwright install chromium`: installs the browser the kit uses to take screenshots of a site.
-- `.claude/skills/impeccable/scripts/impeccable`: the design skill that picks a site's look. The kit runs it
-  for one site through `node scripts/design.mjs`, in that site's folder.
 
 Getting the newest kit (`/update`):
 - `git pull`: downloads the kit's newest version.
@@ -110,6 +108,8 @@ Answer **No** and ask your partner when Claude asks about anything else, for exa
 
 - deleting files or folders (commands like `rm`, `del` or `Remove-Item`);
 - downloading and running something from the internet that the kit didn't name;
+- running the design skill directly (a command starting `.claude/skills/impeccable/scripts/impeccable`): the
+  kit runs it only through `node scripts/design.mjs`, in the site's own folder;
 - sending a text, email or message to anyone;
 - anything outside the kit folder, or anything you don't understand.
 

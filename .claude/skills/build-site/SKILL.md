@@ -102,8 +102,9 @@ this step wins.
 Run every impeccable command through the kit, never through its launcher directly:
 `node scripts/design.mjs <slug> <command and its options>`. It runs the command with the site folder as its
 working folder, so the command finds the site's PRODUCT.md and writes into the site. Wherever impeccable's text
-says `.claude/skills/impeccable/scripts/impeccable <command>`, run `node scripts/design.mjs <slug> <command>`
-instead, with paths relative to the site folder (like `src/pages/index.astro`).
+runs its launcher (`.claude/skills/impeccable/scripts/impeccable`) with a command, run
+`node scripts/design.mjs <slug> <command>` instead, with paths relative to the site folder (like
+`src/pages/index.astro`). The kit's permission list doesn't allow the launcher itself.
 
 1. Write `workspace/sites/<slug>/PRODUCT.md`, short, from FACTS.md: who the business is, who its customers
    are, and that this is a demo to show the owner. Don't interview him: this replaces impeccable's init.

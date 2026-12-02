@@ -36,14 +36,14 @@ function agentTextFiles() {
 }
 
 // Each rule is a command the kit text names, written as narrowly as it names it. A `*` stays only where the text
-// has a placeholder (a slug, a login, a script name) or where the impeccable launcher takes its own commands.
+// has a placeholder (a slug, a login or a script name). The impeccable launcher has no rule: the kit runs it only
+// through node scripts/design.mjs, in the site's folder.
 const INNER = [
   'npm ci', 'npm run doctor', 'node scripts/*',
   'npx wrangler login', 'npx wrangler whoami', 'npx wrangler pages project delete *', 'npx playwright install chromium',
   'git pull', 'git log --oneline ORIG_HEAD..HEAD', 'git diff --name-only ORIG_HEAD HEAD',
   'gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key', 'gh auth status', 'gh auth setup-git',
   'gh api user --jq .login', 'gh repo view *', 'gh repo create *', 'gh api -X PUT repos/*/collaborators/*',
-  '.claude/skills/impeccable/scripts/impeccable *',
 ];
 
 // Deny beats allow, whatever the order or how specific the allow rule is.
@@ -158,6 +158,7 @@ test('matchesRule follows the documented wildcard rules', () => {
   ok(!matchesRule('lsof', 'ls *'), 'the space before a trailing * is part of the rule');
 });
 
+// The impeccable launcher stays on this list though no rule allows it, so a kit text naming it as a command fails.
 const COMMAND_START = /^(node|npm|npx|git|gh|\.claude\/skills\/impeccable\/scripts\/impeccable)\s/;
 
 /** The text without fenced code blocks: what he pastes into his own window lives there, not in inline backticks. */
@@ -343,6 +344,14 @@ test('PERMISSIONS.md explains every allow rule in settings.json', () => {
   }
 });
 
+test("PERMISSIONS.md doesn't list the design skill's launcher among the allowed commands: it runs through node scripts/", () => {
+  const doc = textOf('docs/PERMISSIONS.md');
+  const start = doc.indexOf('## What Claude may do without asking');
+  const allowed = doc.slice(start, doc.indexOf('\n## ', start));
+  ok(start >= 0 && allowed.includes('`node scripts/`'), 'the allowed-commands section is where this test expects it');
+  ok(!allowed.includes('impeccable/scripts/impeccable'), 'PERMISSIONS.md still allows the impeccable launcher directly');
+});
+
 test('PERMISSIONS.md says some commands are blocked outright, like making a public GitHub repo', () => {
   const doc = textOf('docs/PERMISSIONS.md');
   ok(/blocked/i.test(doc) && /public GitHub repo/i.test(doc), 'PERMISSIONS.md names a blocked command: a public GitHub repo');
@@ -448,7 +457,7 @@ test('/build-site runs impeccable through node scripts/design.mjs, rolls the dir
   // The launcher run from the kit folder reads PRODUCT.md from the kit folder, so concept-seed fails there; design.mjs
   // runs it in the site's folder with no cd and no "..".
   const text = textOf('.claude/skills/build-site/SKILL.md');
-  ok(!/`\.claude\/skills\/impeccable\/scripts\/impeccable (?!<command>`)/.test(text), 'build-site runs the launcher directly');
+  ok(!/`\.claude\/skills\/impeccable\/scripts\/impeccable\s/.test(text), 'build-site names a launcher command, which no rule allows');
   const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.'));
   ok(step6.includes('`node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`'), 'step 6 rolls through design.mjs');
   ok(step6.includes('`node scripts/design.mjs <slug> context`'), 'step 6 reads the context through design.mjs');

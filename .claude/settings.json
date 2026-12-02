@@ -22,7 +22,6 @@
       "Bash(gh repo view *)",
       "Bash(gh repo create *)",
       "Bash(gh api -X PUT repos/*/collaborators/*)",
-      "Bash(.claude/skills/impeccable/scripts/impeccable *)",
       "PowerShell(npm ci)",
       "PowerShell(npm run doctor)",
       "PowerShell(node scripts/*)",
@@ -39,8 +38,7 @@
       "PowerShell(gh api user --jq .login)",
       "PowerShell(gh repo view *)",
       "PowerShell(gh repo create *)",
-      "PowerShell(gh api -X PUT repos/*/collaborators/*)",
-      "PowerShell(.claude/skills/impeccable/scripts/impeccable *)"
+      "PowerShell(gh api -X PUT repos/*/collaborators/*)"
     ],
     "deny": [
       "Bash(gh repo create *--public*)",
