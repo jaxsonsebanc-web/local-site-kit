@@ -107,6 +107,8 @@ instead, with paths relative to the site folder (like `src/pages/index.astro`).
 
 1. Write `workspace/sites/<slug>/PRODUCT.md`, short, from FACTS.md: who the business is, who its customers
    are, and that this is a demo to show the owner. Don't interview him: this replaces impeccable's init.
+   Don't ask him impeccable's product questions either (its new-work step 2, "Ask what will change the
+   work"): FACTS.md and PRODUCT.md answer them.
 2. Run `node scripts/design.mjs <slug> context` and read what it prints.
 3. Read every earlier `workspace/sites/*/DESIGN.md`. This demo must look clearly different from all of them.
 4. Roll the direction: `node scripts/design.mjs <slug> concept-seed --scope direction --mode persuade`. Never

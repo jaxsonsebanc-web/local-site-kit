@@ -457,6 +457,20 @@ test('/build-site runs impeccable through node scripts/design.mjs, rolls the dir
   ok(/setup issues/.test(step6) && /Don't show him/.test(step6), 'step 6 hides the setup-issues line');
 });
 
+test("/build-site step 6 asks him none of impeccable's questions: no init interview and no new-work ask round", () => {
+  // impeccable's new-work.md step 2 ("Ask what will change the work") puts 2-3 product questions to him. A step 6
+  // that is only silent on it doesn't override it, so it has to name it.
+  const text = textOf('.claude/skills/build-site/SKILL.md');
+  const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.'));
+  const item1 = /^1\. [\s\S]*?(?=^2\. )/m.exec(step6)?.[0].replace(/\s+/g, ' ') ?? '';
+  ok(item1.includes('PRODUCT.md'), 'step 6.1 writes PRODUCT.md');
+  ok(item1.includes("Don't interview him: this replaces impeccable's init."), 'step 6.1 replaces the init interview');
+  ok(
+    /Don't ask him impeccable's product questions either \(its new-work step 2[^)]*\): FACTS\.md and PRODUCT\.md answer them\./.test(item1),
+    "step 6.1 overrides new-work's ask round by name",
+  );
+});
+
 test('/find-leads counts a search that worked but never mentions the business as confirmed, never unsure', () => {
   // Task 12 found the two bullets readable both ways: the strict reading sent 12 of 20 to unsure.
   const text = textOf('.claude/skills/find-leads/SKILL.md');
