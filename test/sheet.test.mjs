@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync, readdirSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parseCsv } from '../scripts/lib/csv.mjs';
+import { parseCsv, toCsv } from '../scripts/lib/csv.mjs';
 import { DNC_NOTICE, SHEET_COLUMNS, UNSURE_COLUMNS, sheetRows, updateSeen } from '../scripts/lib/sheet.mjs';
+import { holdOpen } from './fixtures/hold-open.mjs';
 import { cand, makeRun, tempWorkspace } from './fixtures/make-run.mjs';
 
 const CLI = resolve(import.meta.dirname, '../scripts/make-sheet.mjs');
+const RECORD_CLI = resolve(import.meta.dirname, '../scripts/record-check.mjs');
 const DNC = 'This list has not been checked against the Do-Not-Call registry. Read docs/CALLING-RULES.md before calling.';
 const chk = (outcome, evidence = 'ev', checkedOn = '2026-12-01') => ({ outcome, evidence, checkedOn });
 
@@ -100,6 +102,25 @@ function lastLine(text) {
   return text.trimEnd().split(/\r?\n/).at(-1);
 }
 
+/** A later batch of checks, saved through record-check like the friend's Claude does it. */
+async function record(ws, items) {
+  const batch = join(ws, 'batch.json');
+  await writeFile(batch, JSON.stringify(items));
+  const r = spawnSync(process.execPath, [RECORD_CLI, '--batch', batch], { encoding: 'utf8', env: { ...process.env, LSK_WORKSPACE: ws } });
+  equal(r.status, 0, r.stderr);
+}
+
+/** Every entry in the run folder (a folder shows as 'folder') plus the extra files, byte for byte. */
+async function snapshot(dir, extra = []) {
+  const out = {};
+  for (const e of readdirSync(dir, { withFileTypes: true })) out[e.name] = e.isDirectory() ? 'folder' : await readFile(join(dir, e.name));
+  for (const p of extra) out[p] = existsSync(p) ? await readFile(p) : 'missing';
+  return out;
+}
+
+const NO_SHEET = 'There is no call sheet yet because no business is confirmed as having no website.';
+const NO_STACK = /\n\s+at /;
+
 async function bigRun(extra = {}) {
   const w = await tempWorkspace();
   const candidates = Array.from({ length: 14 }, (_, i) => cand(`76555501${String(i).padStart(2, '0')}`, { name: `Biz ${i}`, reviews: String(100 - i) }));
@@ -121,9 +142,11 @@ test('CLI: writes a BOM call sheet and an unsure list, prints the funnel, top 10
     equal(lastLine(r.stdout), DNC);
     ok(lines.some((l) => l === '1. Biz 0 · lawn care · (765) 555-0100 · Delphi · 100 reviews'), r.stdout);
     ok(lines.some((l) => l.startsWith('9. ')) && !lines.some((l) => l.startsWith('10. ')), r.stdout);
-    const savedAt = lines.findIndex((l) => l.startsWith('Saved: '));
+    const savedAt = lines.findIndex((l) => l.startsWith('✓ Saved: '));
     ok(savedAt > 0 && savedAt < lines.length - 1, r.stdout);
-    ok(lines[savedAt].includes('call-sheet.csv'), lines[savedAt]);
+    equal(lines[savedAt], `✓ Saved: ${join(dir, 'call-sheet.csv')}`);
+    equal(lines[savedAt + 1], `✓ Saved: ${join(dir, 'unsure.csv')}`);
+    ok(!lines.some((l) => l.startsWith('Saved: ')), r.stdout);
 
     const text = await readFile(join(dir, 'call-sheet.csv'), 'utf8');
     ok(text.startsWith('﻿' + SHEET_COLUMNS.join(',')), text.slice(0, 120));
@@ -228,5 +251,153 @@ test('CLI: a search that has not been filtered fails with the next step', async 
     ok(r.stderr.startsWith('✖') && r.stderr.includes('node scripts/filter-leads.mjs'), r.stderr);
   } finally {
     await rm(w.ws, { recursive: true, force: true });
+  }
+});
+
+// --- an earlier sheet: removed when its list is empty, never lost silently (F1, F2) ---
+
+test('CLI: a call sheet whose only lead now has a website is removed, and the no-sheet line still prints', async () => {
+  const w = await tempWorkspace();
+  try {
+    const dir = await makeRun(w.leads, '2026-12-01-delphi', {
+      candidates: [cand('7655550100'), cand('7655550101')], checks: { 7655550100: chk('confirmed_no_site') }, report: { total: 30, kept: 2, dropped: {} },
+    });
+    equal(cli(w.ws).status, 0);
+    ok(existsSync(join(dir, 'call-sheet.csv')));
+    await record(w.ws, [{ id: '7655550100', outcome: 'has_site', evidence: 'found bob.example' }]);
+    const r = cli(w.ws);
+    equal(r.status, 0, r.stderr);
+    ok(!existsSync(join(dir, 'call-sheet.csv')), 'the old call sheet still lists a business that has a website');
+    ok(r.stdout.includes('→ 1 checked → 0 confirmed no website'), r.stdout);
+    ok(r.stdout.includes(NO_SHEET), r.stdout);
+    ok(!r.stdout.includes('Saved'), r.stdout);
+    equal(lastLine(r.stdout), DNC);
+  } finally {
+    await rm(w.ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: an unsure list whose only lead is now confirmed is removed, and its Notes move to the call sheet', async () => {
+  const w = await tempWorkspace();
+  try {
+    const dir = await makeRun(w.leads, '2026-12-01-delphi', {
+      candidates: [cand('7655550100')], checks: { 7655550100: chk('unsure', 'blocked') }, report: { total: 30, kept: 1, dropped: {} },
+    });
+    equal(cli(w.ws).status, 0);
+    const unsurePath = join(dir, 'unsure.csv');
+    const rows = parseCsv(await readFile(unsurePath, 'utf8'));
+    rows[1][UNSURE_COLUMNS.indexOf('Notes')] = 'Owner is Sam';
+    await writeFile(unsurePath, toCsv(rows, { bom: true }));
+    await record(w.ws, [{ id: '7655550100', outcome: 'confirmed_no_site', evidence: 'nothing found' }]);
+    const r = cli(w.ws);
+    equal(r.status, 0, r.stderr);
+    ok(!existsSync(unsurePath), 'the old unsure list still lists a confirmed business');
+    const sheet = parseCsv(await readFile(join(dir, 'call-sheet.csv'), 'utf8'));
+    equal(sheet.length, 2);
+    equal(sheet[1][SHEET_COLUMNS.indexOf('Notes')], 'Owner is Sam');
+    ok(!r.stdout.includes('unsure'), r.stdout);
+    equal(lastLine(r.stdout), DNC);
+  } finally {
+    await rm(w.ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a sheet held open in Excel stops the run with "Close <file> in Excel", and the run can finish once it is closed', async () => {
+  const w = await tempWorkspace();
+  try {
+    const dir = await makeRun(w.leads, '2026-12-01-delphi', {
+      candidates: [cand('7655550100'), cand('7655550101')],
+      checks: { 7655550100: chk('confirmed_no_site'), 7655550101: chk('unsure', 'blocked') },
+      report: { total: 30, kept: 2, dropped: {} },
+    });
+    equal(cli(w.ws).status, 0);
+    const seenPath = join(w.leads, 'seen.json');
+    const sheetPath = join(dir, 'call-sheet.csv');
+    const unsurePath = join(dir, 'unsure.csv');
+
+    // Writing: unsure.csv would change, but it is open.
+    await record(w.ws, [{ id: '7655550101', outcome: 'unsure', evidence: 'still blocked' }]);
+    let before = await snapshot(dir, [seenPath]);
+    let release = await holdOpen(unsurePath);
+    let r;
+    try {
+      r = cli(w.ws);
+    } finally {
+      await release();
+    }
+    equal(r.status, 1, r.stdout);
+    ok(r.stderr.startsWith('✖'), r.stderr);
+    ok(r.stderr.endsWith('→ Close unsure.csv in Excel, then run this again.\n'), r.stderr);
+    ok(!NO_STACK.test(r.stderr), r.stderr);
+    deepEqual((await snapshot(dir, [seenPath]))['unsure.csv'], before['unsure.csv']);
+    deepEqual((await snapshot(dir, [seenPath]))[seenPath], before[seenPath]);
+
+    // Removing: the call sheet's only lead now has a website, but the sheet is open.
+    await record(w.ws, [{ id: '7655550100', outcome: 'has_site', evidence: 'found bob.example' }]);
+    before = await snapshot(dir, [seenPath]);
+    release = await holdOpen(sheetPath);
+    try {
+      r = cli(w.ws);
+    } finally {
+      await release();
+    }
+    equal(r.status, 1, r.stdout);
+    ok(r.stderr.startsWith('✖'), r.stderr);
+    ok(r.stderr.endsWith('→ Close call-sheet.csv in Excel, then run this again.\n'), r.stderr);
+    ok(!NO_STACK.test(r.stderr), r.stderr);
+    deepEqual(await snapshot(dir, [seenPath]), before);
+
+    // Closed: the run goes through.
+    r = cli(w.ws);
+    equal(r.status, 0, r.stderr);
+    ok(!existsSync(sheetPath));
+    equal(parseCsv(await readFile(unsurePath, 'utf8'))[1].at(-1), 'still blocked');
+  } finally {
+    await rm(w.ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: an earlier sheet that cannot be read stops the run before anything is written', async () => {
+  for (const name of ['call-sheet.csv', 'unsure.csv']) {
+    const { ws, leads, dir } = await bigRun();
+    try {
+      const seenPath = join(leads, 'seen.json');
+      await writeFile(seenPath, '{}\n');
+      await mkdir(join(dir, name)); // a folder where the sheet should be cannot be read as a sheet
+      const before = await snapshot(dir, [seenPath]);
+      const r = cli(ws);
+      equal(r.status, 1, `${name}: ${r.stdout}`);
+      ok(r.stderr.startsWith('✖'), r.stderr);
+      ok(r.stderr.endsWith(`→ Rename ${name} (for example to ${name.replace('.csv', '-old.csv')}) so it isn't overwritten, then run this again.\n`), r.stderr);
+      ok(!NO_STACK.test(r.stderr), r.stderr);
+      deepEqual(await snapshot(dir, [seenPath]), before, name);
+    } finally {
+      await rm(ws, { recursive: true, force: true });
+    }
+  }
+});
+
+test('CLI: an earlier sheet locked so it cannot even be read says to close it in Excel, and nothing is written', async () => {
+  const { ws, leads, dir } = await bigRun();
+  try {
+    equal(cli(ws).status, 0);
+    // A later check, so a run that got past the lock would change call-sheet.csv and seen.json.
+    await record(ws, [{ id: '7655550113', outcome: 'confirmed_no_site', evidence: 'nothing found' }]);
+    const seenPath = join(leads, 'seen.json');
+    const before = await snapshot(dir, [seenPath]);
+    const release = await holdOpen(join(dir, 'call-sheet.csv'), 'None');
+    let r;
+    try {
+      r = cli(ws);
+    } finally {
+      await release();
+    }
+    equal(r.status, 1, r.stdout);
+    ok(r.stderr.startsWith('✖'), r.stderr);
+    ok(r.stderr.endsWith('→ Close call-sheet.csv in Excel, then run this again.\n'), r.stderr);
+    ok(!NO_STACK.test(r.stderr), r.stderr);
+    deepEqual(await snapshot(dir, [seenPath]), before);
+  } finally {
+    await rm(ws, { recursive: true, force: true });
   }
 });
