@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -391,5 +391,29 @@ test('CLI: a missing folder or raw.csv fails in plain words', async () => {
     ok(!/Error|ENOENT/.test(r.stderr), r.stderr);
   } finally {
     await rm(ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: started through a junction to the kit, it still runs and fails in plain words', async () => {
+  const holder = await mkdtemp(join(tmpdir(), 'lsk tést-'));
+  const ws = join(holder, 'workspace'); // empty: no search yet
+  const link = join(holder, 'kit');
+  try {
+    await mkdir(ws);
+    symlinkSync(resolve(import.meta.dirname, '..'), link, 'junction');
+    const r = spawnSync(process.execPath, [join(link, 'scripts', 'filter-leads.mjs')], {
+      encoding: 'utf8', env: { ...process.env, LSK_WORKSPACE: ws },
+    });
+    equal(r.status, 1, `exit ${r.status}, stdout ${JSON.stringify(r.stdout)}, stderr ${JSON.stringify(r.stderr)}`);
+    ok(r.stderr.startsWith('✖ There is no finished search to look through yet.'), r.stderr);
+    ok(/→ .*find-leads/.test(r.stderr), r.stderr);
+  } finally {
+    // Remove the junction itself first, so cleanup never reaches the kit it points at.
+    try {
+      unlinkSync(link);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+    }
+    await rm(holder, { recursive: true, force: true });
   }
 });

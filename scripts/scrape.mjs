@@ -4,7 +4,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseCsv } from './lib/csv.mjs';
 import { configProblems, parseTownState, readConfig } from './lib/config.mjs';
@@ -223,7 +222,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {

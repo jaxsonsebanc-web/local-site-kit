@@ -3,10 +3,8 @@
 // Downloads the pinned Google Maps scraper into workspace/bin, checks it, and does nothing if it is already there.
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { BIN_DIR, scraperPath } from './lib/paths.mjs';
 import { fail } from './lib/run.mjs';
 
@@ -86,7 +84,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {

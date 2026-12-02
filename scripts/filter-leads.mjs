@@ -4,7 +4,6 @@
 // Writes candidates.csv and filter-report.json next to it. With no runDir, uses the newest finished search.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readCsvObjects, writeCsvObjects } from './lib/csv.mjs';
 import { DROP_REASONS, filterLeads, nameTownKey } from './lib/filter.mjs';
@@ -136,7 +135,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {

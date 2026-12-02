@@ -2,8 +2,6 @@
 // Usage: node scripts/lead-info.mjs --next <n> [runDir]    the next n businesses nobody has checked yet (JSON)
 //        node scripts/lead-info.mjs --find "<name or phone>"   everything known about one business (JSON)
 // With no runDir, --next uses the newest finished search; --find looks through every search.
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { localDate } from './lib/dates.mjs';
 import { chooseRunDir, findLeads, isStale, leadFacts, listRunDirs, loadRun, nextUnchecked } from './lib/leads.mjs';
@@ -74,7 +72,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {

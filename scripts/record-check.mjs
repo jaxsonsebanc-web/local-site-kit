@@ -4,7 +4,6 @@
 // The batch file is a list of {id, outcome, evidence, checkedOn?}. If anything in it is wrong, nothing is saved.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { applyBatch, readChecks, writeJsonAtomic } from './lib/checks.mjs';
 import { readCsvObjects } from './lib/csv.mjs';
@@ -76,7 +75,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {

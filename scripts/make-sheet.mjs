@@ -3,8 +3,7 @@
 // Writes call-sheet.csv (only businesses confirmed to have no website) and unsure.csv next to the checks.
 // With no runDir, uses the newest finished search. Open the sheet in Excel.
 import { readFileSync, unlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readCsvObjects, writeCsvObjects } from './lib/csv.mjs';
 import { writeJsonAtomic } from './lib/checks.mjs';
@@ -144,7 +143,7 @@ async function main() {
 }
 
 // Run only when this file is executed directly, so tests can import it.
-if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
+if (import.meta.main) {
   try {
     await main();
   } catch {
