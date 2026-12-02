@@ -167,6 +167,32 @@ test('the same name in the same town is one business; another town is not', () =
   deepEqual(candidates.map((c) => c.town).sort(), ['Delphi', 'Flora']);
 });
 
+test('a listing dropped as a duplicate still marks its other key, so a third listing cannot slip through', () => {
+  // Same phone, different name: the second listing's name must still count.
+  const byPhone = filterLeads(
+    [
+      row({ title: 'Oak Tree Care', phone: '(765) 555-0110', review_count: '50' }),
+      row({ title: 'Oak Tree Care and Stump Grinding', phone: '(765) 555-0110', review_count: '10' }),
+      row({ title: 'Oak Tree Care and Stump Grinding', phone: '(765) 555-0111', review_count: '5' }),
+    ],
+    ctx(),
+  );
+  deepEqual(names(byPhone.candidates), ['Oak Tree Care']);
+  equal(byPhone.report.dropped.duplicate, 2);
+
+  // Same name, different phone: the second listing's phone must still count.
+  const byName = filterLeads(
+    [
+      row({ title: 'Maple Mowing', phone: '(765) 555-0120', review_count: '50' }),
+      row({ title: 'Maple Mowing', phone: '(765) 555-0121', review_count: '10' }),
+      row({ title: 'Maple Mowing Services', phone: '(765) 555-0121', review_count: '5' }),
+    ],
+    ctx(),
+  );
+  deepEqual(names(byName.candidates), ['Maple Mowing']);
+  equal(byName.report.dropped.duplicate, 2);
+});
+
 test('names with no Latin letters are not all treated as one business', () => {
   const { candidates } = filterLeads([row({ title: '花店' }), row({ title: '木匠' }), row({ title: '!!!' }), row({ title: '???' })], ctx());
   equal(candidates.length, 4);

@@ -153,19 +153,18 @@ export function filterLeads(rows, ctx) {
   const names = new Set();
   const candidates = [];
   for (const c of kept) {
-    if (phones.has(c.id)) {
-      dropped.duplicate++;
-      continue;
-    }
     const key = nameTownKey(c.name, c.town);
     // A name with no letters or digits in it (all symbols) says nothing about who it is.
     const nameful = normalizeName(c.name) !== '';
-    if (nameful && names.has(key)) {
+    const duplicate = phones.has(c.id) || (nameful && names.has(key));
+    // Both keys are marked even for a dropped listing: it is the same business, so a later listing that shares
+    // only its other key (its phone, or its name) is that business again and must not become a second call.
+    phones.add(c.id);
+    if (nameful) names.add(key);
+    if (duplicate) {
       dropped.duplicate++;
       continue;
     }
-    phones.add(c.id);
-    if (nameful) names.add(key);
     candidates.push(c);
   }
 
