@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { site, telHref } from '../../lib/site.mjs';
 import { photos } from '../../lib/photos.mjs';
+import { counted } from '../../lib/words.mjs';
 
 const tel = telHref(site.phone);
 const photo = photos[0];
@@ -18,7 +19,7 @@ const photo = photos[0];
         {site.description && <p class="mt-4 text-lg">{site.description}</p>}
         {site.rating > 0 && site.reviewCount > 0 && (
           <p class="mt-4">
-            {site.rating} stars from {site.reviewCount} reviews
+            {counted(site.rating, 'star')} from {counted(site.reviewCount, 'review')}
           </p>
         )}
         {tel && (
