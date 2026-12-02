@@ -131,3 +131,11 @@ test('fail prints the two-line message to stderr and exits 1', () => {
   equal(r.stderr, '✖ Thing broke.\n→ Run /setup again.\n');
   equal(r.stdout, '');
 });
+
+test('failSoft prints the same two lines, sets exit code 1 and does not exit', () => {
+  const code = `import(${JSON.stringify(pathToFileURL(runMjs).href)}).then(m=>{m.failSoft('Thing broke.','Run /setup again.');console.log('still running')})`;
+  const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8' });
+  equal(r.status, 1);
+  equal(r.stderr, '✖ Thing broke.\n→ Run /setup again.\n');
+  equal(r.stdout, 'still running\n');
+});

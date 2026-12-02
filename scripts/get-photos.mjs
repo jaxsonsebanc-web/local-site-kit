@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { fail } from './lib/run.mjs';
+import { fail, failSoft } from './lib/run.mjs';
 import { nextPhotoNumber, photoExtension, requireSite } from './lib/sites.mjs';
 
 const USAGE = 'Run it like: node scripts/get-photos.mjs bobs-lawn-care https://example.invalid/photo.jpg';
@@ -96,10 +96,8 @@ async function main() {
     saved++;
   }
   if (saved === 0) {
-    // Not fail(): process.exit() while a cancelled download's socket is still closing aborts Node on Windows
-    // (libuv assertion, exit code 0xC0000409). Same two lines and exit code 1, but the process ends by itself.
-    process.stderr.write('✖ None of those addresses gave a photo.\n→ Right-click a picture, choose "Copy image address", and try again.\n');
-    process.exitCode = 1;
+    // failSoft, not fail(): see failSoft in run.mjs.
+    failSoft('None of those addresses gave a photo.', 'Right-click a picture, choose "Copy image address", and try again.');
     return;
   }
   console.log(`✓ ${saved} photo${saved === 1 ? '' : 's'} added. Next: write what each one shows in the "alt" field of photos.json.`);

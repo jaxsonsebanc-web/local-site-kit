@@ -119,15 +119,31 @@ export function wranglerEntry() {
   return join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 }
 
-/** The one way a CLI ends on a problem: two plain lines on stderr, exit code 1. */
-export function fail(message, nextStep) {
-  const text = `✖ ${message}\n→ ${nextStep}\n`;
+function writeProblem(message, nextStep) {
+  const text = `✖ ${message}
+→ ${nextStep}
+`;
   try {
     writeSync(2, text); // synchronous, so the text is out before we exit
   } catch {
     process.stderr.write(text);
   }
+}
+
+/** The one way a CLI ends on a problem: two plain lines on stderr, exit code 1. */
+export function fail(message, nextStep) {
+  writeProblem(message, nextStep);
   process.exit(1);
+}
+
+/**
+ * Same two lines and exit code 1 as fail(), but the process is not exited: the caller returns and Node
+ * ends by itself. Use it after any fetch, because process.exit() while a socket is still closing aborts
+ * Node on Windows (exit code 0xC0000409).
+ */
+export function failSoft(message, nextStep) {
+  writeProblem(message, nextStep);
+  process.exitCode = 1;
 }
 
 /** Opens a file or folder with its default app. Explorer exits 1 even on success, so the code is ignored. */
