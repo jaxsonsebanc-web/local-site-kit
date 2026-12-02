@@ -18,9 +18,9 @@ Run every command from the kit folder, one per tool call, exactly as written her
 
 Run `npm run doctor`. It prints one line per check: `✓` done, `✗` not done (with its fix), `!` a warning.
 It exits 1 when any line is `✗`. On a first run that's expected; don't treat it as a failure. Use its lines as
-the **check** for steps 1–4, 6 and 7 below. If the `Node`, `Git` or `GitHub CLI` line is `✗`, stop: those come
-from SETUP.md. Do SETUP.md's install step for the missing tool, then have him restart in a new window, because
-the old window never sees the new tool: type `/exit`, close the PowerShell window, open a new one (Start → type
+the **check** for steps 1–4 and 7 below (step 6 checks for itself). If the `Node`, `Git` or `GitHub CLI` line
+is `✗`, stop: those come from SETUP.md. Do SETUP.md's install step for the missing tool, then have him restart
+in a new window, because the old window never sees the new tool: type `/exit`, close the PowerShell window, open a new one (Start → type
 PowerShell → Enter), paste `cd "$HOME\local-site-kit"; claude`, and type `/setup` again.
 
 If the `Kit folder location` line is `!`, read it to him. It's a warning, not a stop.
@@ -67,7 +67,9 @@ If the `Kit folder location` line is `!`, read it to him. It's a warning, not a 
 
 ## 6. Cloudflare (where his demo sites live)
 
-- Check: `Cloudflare login` is `✓`.
+- Check: run `npx wrangler whoami`, and skip this step when its output contains "You are logged in". (The
+  starting check-up can't see this login before step 1 installs the kit's packages, so don't use its line.)
+  Never repeat anything else it prints.
 - Do:
   1. Human step. Tell him:
      1. Open https://dash.cloudflare.com/sign-up

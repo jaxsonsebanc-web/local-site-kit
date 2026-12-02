@@ -442,6 +442,20 @@ test('every restart closes the PowerShell window and opens a new one before star
   ok(restarts >= 4, `expected the restarts in SETUP.md, TROUBLESHOOTING.md and the setup and update skills, found ${restarts}`);
 });
 
+test("/setup checks the Cloudflare login live, not with the starting check-up's line", () => {
+  // The starting check-up reads the login through the kit's own Wrangler, which step 1 installs, so on a fresh
+  // copy of the kit its `Cloudflare login` line is ✗ even when he is logged in. Task 13's run went to the sign-up
+  // step on a logged-in PC. Step 6 checks with `npx wrangler whoami` after step 1 has run.
+  const text = textOf('.claude/skills/setup/SKILL.md');
+  const start = text.slice(text.indexOf('## Start'), text.indexOf('## 1.'));
+  ok(/check\*\* for steps 1–4 and 7 below/.test(start), 'the starting check-up is the check for steps 1-4 and 7 only');
+  const step6 = text.slice(text.indexOf('## 6.'), text.indexOf('## 7.'));
+  const check = step6.slice(0, step6.indexOf('- Do:'));
+  ok(check.includes('`npx wrangler whoami`'), "step 6's check runs npx wrangler whoami");
+  ok(/"You are logged in"/.test(check) && /skip/i.test(check), "step 6's check skips on the logged-in text");
+  ok(!/`Cloudflare login` is `✓`/.test(check), "step 6's check no longer reads the starting check-up");
+});
+
 test('/setup skips the GitHub sign-up and login when only the git name is missing', () => {
   // Step 7 runs when either line is ✗. When GitHub login is already ✓ and only the git name is ✗, sending him
   // through sign-up and `gh auth login` again makes him re-authorize an account that already works.
