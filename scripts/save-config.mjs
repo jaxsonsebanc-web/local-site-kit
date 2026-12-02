@@ -4,9 +4,15 @@
 import { parseArgs } from 'node:util';
 import { CONFIG_PATH } from './lib/paths.mjs';
 import { fail } from './lib/run.mjs';
-import { parseTownState, readConfig, validateConfig, writeConfig } from './lib/config.mjs';
+import { configProblems, parseTownState, readConfig, writeConfig } from './lib/config.mjs';
 
 const HELP = 'Run it like: node scripts/save-config.mjs --home "Delphi, IN"';
+// The next step for a problem, by the setting it is about.
+const NEXT_STEP = {
+  home: HELP,
+  nearby: 'List up to 8 nearby towns, like: node scripts/save-config.mjs --nearby "Flora, IN; Camden, IN"',
+  partner: "Use your partner's GitHub name, like: node scripts/save-config.mjs --partner some-user",
+};
 
 function main() {
   let values;
@@ -27,7 +33,15 @@ function main() {
     return fail('There was nothing to save.', HELP);
   }
 
-  const cfg = { homeTown: '', state: '', nearbyTowns: [], partnerGithub: '', ...(readConfig(CONFIG_PATH) ?? {}) };
+  let saved;
+  try {
+    saved = readConfig(CONFIG_PATH);
+  } catch (err) {
+    // Running /setup again would hit the same damaged file, so the step is to remove it first.
+    if (err.code === 'CONFIG_DAMAGED') return fail(err.message, `Delete ${CONFIG_PATH}, then run /setup again.`);
+    throw err;
+  }
+  const cfg = { homeTown: '', state: '', nearbyTowns: [], partnerGithub: '', ...(saved ?? {}) };
 
   if (values.home !== undefined) {
     const home = parseTownState(values.home);
@@ -46,8 +60,11 @@ function main() {
   }
   if (values.partner !== undefined) cfg.partnerGithub = values.partner.trim();
 
-  const problems = validateConfig(cfg);
-  if (problems.length > 0) return fail(`Your settings were not saved: ${problems.join('; ')}.`, HELP);
+  const problems = configProblems(cfg);
+  if (problems.length > 0) {
+    const what = problems.map((p) => p.message).join('; ');
+    return fail(`Your settings were not saved: ${what}.`, NEXT_STEP[problems[0].setting]);
+  }
 
   writeConfig(cfg, CONFIG_PATH);
   const nearby = cfg.nearbyTowns.length;
