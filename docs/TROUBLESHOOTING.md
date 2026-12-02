@@ -24,7 +24,8 @@ code blocks (grey boxes) are for him to paste into his own PowerShell window, ne
 2. "Not installed yet" or "could not be started": Claude runs `node scripts/get-scraper.mjs`, which downloads
    the map search tool again and checks it. Then `npm run doctor`: its `Map scraper` line should be `✓`.
 3. "Found nothing": check the town in your settings is spelled right, as `Town, ST` (like `Delphi, IN`).
-   Claude can show you `workspace/config.json`. Or search another town: `/find-leads Kokomo IN`.
+   Claude can show you `workspace/config.json`, and fix a wrong town with
+   `node scripts/save-config.mjs --home "<Town, ST>"`. Or search another town: `/find-leads Kokomo IN`.
 4. "Stopped with an error": Claude reads the last lines of the `scrape.log` file it names, to see why, and
    tells you in plain words.
 5. Run `/find-leads` again.
@@ -116,8 +117,10 @@ there is one.
 
 - **An error that says a file is busy or locked** (`EBUSY`, `EPERM`): close any other window that has the kit
   folder open (File Explorer, an editor, a second Claude), then run `npm ci` again.
-- **Other errors:** check the internet works, then run `npm ci` again. Then `npm run doctor`. If its
-  `Kit folder location` line warns about OneDrive, or its Node line is `✗`, follow SETUP.md for that.
+- **Other errors:** check the internet works, then run `npm ci` again. Then `npm run doctor`. If its Node
+  line is `✗`, see [Command not found](#command-not-found). If its `Kit folder location` line warns about
+  OneDrive, don't move or delete the kit folder yourself (it holds your call sheets and sites): tell your
+  partner, who can move it safely.
 
 **Tell your partner** when `npm ci` fails twice with the same error. Send the lines that start with "npm error"
 or "npm ERR!".
@@ -155,9 +158,8 @@ or "npm ERR!".
 **What you'll see:** Claude says you've reached your usage limit, and when it resets.
 
 Your Claude Pro plan has usage limits: one that resets every five hours, and a weekly one. Claude and Claude
-Code share them. The kit is built to fit inside them: one `/find-leads` run stops once it has found 25 businesses with no
-website.
-Claude's help page explains the limits:
+Code share them. The kit is built to fit inside them: one `/find-leads` run stops once it has found 25
+businesses with no website. Claude's help page explains the limits:
 https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or-max-plan
 
 **The fix:** wait until the time Claude shows, then go on. Nothing is lost: the kit saves its work as it goes.

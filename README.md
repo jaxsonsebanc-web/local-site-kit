@@ -33,11 +33,12 @@ whether you trust this folder, choose Yes.
 Paste this into Claude and press Enter:
 
 ```text
-Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit — clone it into a folder named local-site-kit in my home folder (install Git first if I don't have it), then open SETUP.md in it and follow it exactly.
+Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit. Before you install or download anything, read its setup guide word for word by running this with your PowerShell tool: irm https://raw.githubusercontent.com/jaxsonsebanc-web/local-site-kit/main/SETUP.md — then follow that guide exactly.
 ```
 
-Claude installs what's missing, then tells you how to restart it inside the kit folder. After the restart,
-type `/setup`.
+Claude first asks permission to run a command that reads the kit's setup guide (it starts with `irm`). Choose
+**Yes**. From there, Claude tells you what each of its questions is for, installs what's missing, puts the kit
+in your home folder, and tells you how to restart it inside the kit folder. After the restart, type `/setup`.
 
 ## What the kit does
 

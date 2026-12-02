@@ -1,19 +1,19 @@
 # SETUP.md: for Claude, before the kit is set up
 
-You are Claude, and you started outside the kit folder, so the kit's rules and permission list don't apply to
-you yet. The person you're helping is new to all of this: no coding, no terminal habits. Your job here is to
-install three tools, put the kit in his home folder, and have him restart you inside it. Then `/setup` takes
-over.
+You are Claude, and you started outside the kit folder. You most likely read this guide from the web, so the
+kit may not be on this computer yet, and Git may not be either. The kit's rules and permission list don't
+apply to you yet. The person you're helping is new to all of this: no coding, no terminal habits. Your job
+here is to install three tools, put the kit in his home folder, and have him restart you inside it. Then
+`/setup` takes over. Do the steps below in order, and run nothing this guide doesn't name.
 
 How to work:
 
 - Use plain words. One step at a time: say what you're doing in one short line, do it, then say how it went.
-- Every command below makes Claude Code ask him for permission, because the kit's permission list isn't
+- Any command below may make Claude Code ask him for permission, because the kit's permission list isn't
   active yet. **Before each one, tell him in one line what it does and that Yes is right for it**, like:
-  "Next I check whether Git is installed. Claude will ask permission: choose Yes." This applies only to the
+  "Next I check whether Git is installed. If Claude asks permission, choose Yes." This applies only to the
   commands this file names. If Claude Code asks about anything else, tell him to answer No.
-- The commands are PowerShell. Run them with your PowerShell tool, one per tool call, exactly as written. If
-  you have only a Bash tool, run the same commands there with forward slashes in paths.
+- The commands are PowerShell. Run them with your PowerShell tool, one per tool call, exactly as written.
 - Never show him a raw error without a next step. If a step here fails twice, stop and tell him to show the
   lines to his partner.
 

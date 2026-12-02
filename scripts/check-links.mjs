@@ -11,8 +11,11 @@ import { failSoft, run } from './lib/run.mjs';
 const USER_AGENT = 'local-site-kit-link-check';
 const TIMEOUT_MS = 20000;
 const AT_ONCE = 6;
+// The names set aside for examples and tests (RFC 2606): example.com/.net/.org and the .example, .test and
+// .invalid endings.
+const RESERVED = /(^|\.)(example\.(com|net|org)|example|test|invalid)$/;
 
-/** The http(s) links in a text, in order, each page once: no #fragment, no placeholders, no local addresses. */
+/** The http(s) links in a text, in order, each page once: no #fragment, no placeholders, no local or example addresses. */
 export function extractLinks(text) {
   const seen = new Set();
   for (const [match] of String(text).matchAll(/https?:\/\/[^\s()[\]"'`]+/g)) {
@@ -25,6 +28,7 @@ export function extractLinks(text) {
       continue;
     }
     if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') continue;
+    if (RESERVED.test(parsed.hostname)) continue; // a sample's made-up address, never a real page
     seen.add(url.replace(/#.*$/, ''));
   }
   return [...seen];
@@ -32,9 +36,10 @@ export function extractLinks(text) {
 
 /** The kit's .md files: tracked, plus new files git doesn't ignore. */
 async function markdownFiles() {
-  const r = await run('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md'], { cwd: ROOT });
+  // -z: each path as it is, ended by a NUL. Without it, git quotes a path with non-ASCII letters in it.
+  const r = await run('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.md'], { cwd: ROOT });
   if (r.code !== 0) throw new Error(`git ls-files failed: ${r.stderr.trim()}`);
-  return r.stdout.split('\n').map((f) => f.trim()).filter(Boolean);
+  return r.stdout.split('\0').filter(Boolean);
 }
 
 /** One GET, following redirects. Resolves to "<status> <url>" or "ERR <url> <reason>", and whether it passed. */

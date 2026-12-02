@@ -76,19 +76,24 @@ GitHub:
 - `gh api -X PUT repos/` (then your username, the site, and `/collaborators/` with your partner's username):
   invites your partner to that one site, so your partner can take it from there.
 
-Nothing on this list can delete a GitHub repository or anything outside the kit's work.
+Nothing on this list can delete a GitHub repository or files outside the kit folder. (Cloudflare's tool can
+remove a demo site from your Cloudflare account; the kit only does that to its own practice site in the
+setup test.)
 
 ## The questions during the first setup
 
-Before the restart, Claude runs outside the kit folder, so the list above doesn't apply yet and every command
-asks. Claude tells you what each one does first. Expect these, and answer **Yes** to exactly these:
+Before the restart, Claude runs outside the kit folder, so the list above doesn't apply yet and any command
+may ask. Claude tells you what each one does first. Expect these, and answer **Yes** to exactly these:
 
+- reading the kit's setup guide from the web, right after you paste the first prompt: a line starting
+  `irm https://raw.githubusercontent.com/`;
 - checking which tools are installed: `git --version`, `node --version`, `gh --version`, and possibly the same
   Git check with a long path starting with `&`;
 - installing the missing tools: `winget install` lines for Git, Node and the GitHub CLI. Each one can also
   bring up Windows' own question about letting an app make changes to your device. Yes to that as well;
 - checking for the kit folder: `Test-Path` lines;
-- getting the kit: `git clone` (or `git pull` if the kit is already there).
+- getting the kit: `git clone` (or `git pull` if the kit is already there), possibly with the same long Git
+  path in front.
 
 After the restart, Claude asks whether you trust the kit folder. Yes. From then on, the kit's list applies.
 

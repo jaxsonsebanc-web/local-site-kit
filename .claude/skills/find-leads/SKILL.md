@@ -67,7 +67,7 @@ A listing with no website on Google Maps may still have one. Check each candidat
    ```json
    [
      {"id": "7655550100", "outcome": "confirmed_no_site", "evidence": "Searched \"Bob's Lawn Care\" Delphi IN: only a Facebook page (https://www.facebook.com/...)"},
-     {"id": "7655550111", "outcome": "has_site", "evidence": "Own site https://smithtree.com shows the same phone"}
+     {"id": "7655550111", "outcome": "has_site", "evidence": "Own site https://smithtree.example shows the same phone"}
    ]
    ```
    `id` is the `id` from step 1.

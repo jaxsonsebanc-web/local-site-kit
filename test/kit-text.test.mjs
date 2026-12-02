@@ -195,6 +195,21 @@ test('every TROUBLESHOOTING.md#anchor the kit cites is a heading there, and all 
   ok(cited >= 4, `expected the scripts and skills to cite TROUBLESHOOTING.md anchors, found ${cited}`);
 });
 
+test('every (#anchor) link in the kit text points at a heading in the same file', () => {
+  const sameFile = /\]\(#([^)\s]+)\)/g;
+  ok([...'[a](#b) [c](d.md#e)'.matchAll(sameFile)].length === 1, 'the pattern bites');
+  let linked = 0;
+  for (const file of agentTextFiles()) {
+    const text = textOf(file);
+    const slugs = new Set([...withoutFences(text).matchAll(/^#{1,6}\s+(.+)$/gm)].map(([, h]) => headingSlug(h)));
+    for (const [, anchor] of text.matchAll(sameFile)) {
+      linked++;
+      ok(slugs.has(anchor), `${file} links (#${anchor}), which is no heading there`);
+    }
+  }
+  ok(linked > 0, 'expected TROUBLESHOOTING.md to link its own sections');
+});
+
 test('every docs/<NAME>.md the kit names exists', () => {
   let named = 0;
   for (const file of kitFiles()) {
@@ -225,7 +240,7 @@ test('the docs carry the exact wording the plan fixes', () => {
   ok(readme.includes('https://code.claude.com/docs/en/terminal-guide#windows'), 'README links the terminal guide');
   ok(
     readme.includes(
-      'Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit — clone it into a folder named local-site-kit in my home folder (install Git first if I don\'t have it), then open SETUP.md in it and follow it exactly.',
+      'Set me up with the website kit at https://github.com/jaxsonsebanc-web/local-site-kit. Before you install or download anything, read its setup guide word for word by running this with your PowerShell tool: irm https://raw.githubusercontent.com/jaxsonsebanc-web/local-site-kit/main/SETUP.md — then follow that guide exactly.',
     ),
     'README has the step-4 prompt word for word',
   );
