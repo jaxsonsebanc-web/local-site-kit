@@ -177,12 +177,12 @@ test('CLI: the top 10 list stops at ten', async () => {
 test('CLI: records every checked lead in seen.json and keeps earlier entries', async () => {
   const { ws, leads, candidates } = await bigRun();
   try {
-    await writeFile(join(leads, 'seen.json'), JSON.stringify({ 7655559999: { name: 'Earlier', run: 'old', outcome: 'has_site', checkedOn: '2026-11-01' } }));
+    await writeFile(join(leads, 'seen.json'), JSON.stringify({ 7655550188: { name: 'Earlier', run: 'old', outcome: 'has_site', checkedOn: '2026-11-01' } }));
     equal(cli(ws).status, 0);
     const seen = JSON.parse(await readFile(join(leads, 'seen.json'), 'utf8'));
     equal(Object.keys(seen).length, 13); // 12 checked + 1 earlier
     deepEqual(seen[candidates[0].id], { name: 'Biz 0', run: '2026-12-01-delphi', outcome: 'confirmed_no_site', checkedOn: '2026-12-01' });
-    ok(seen['7655559999']);
+    ok(seen['7655550188']);
     ok(!(candidates[13].id in seen));
   } finally {
     await rm(ws, { recursive: true, force: true });
