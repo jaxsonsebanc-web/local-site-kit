@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { findLeads, isStale, leadFacts, listRunDirs, loadRun, nextUnchecked } from '../scripts/lib/leads.mjs';
@@ -213,6 +213,23 @@ test('CLI: bad or missing arguments fail plainly', async () => {
       const r = cli(ws, args);
       equal(r.status, 1, args.join(' '));
       ok(r.stderr.startsWith('✖') && r.stderr.includes('→'), r.stderr);
+    }
+  } finally {
+    await rm(ws, { recursive: true, force: true });
+  }
+});
+
+test('CLI: a damaged checks.json fails plainly and names the file to move, for --next and for --find over every run', async () => {
+  const { ws, old } = await twoRuns();
+  try {
+    const damaged = join(old, 'checks.json');
+    await writeFile(damaged, '{nope');
+    const expected = `✖ The saved checks for this search are damaged and cannot be read.\n→ Move ${damaged} somewhere else, then run this again.\n`;
+    // 'tree guys' is only in the newer run; the damaged older run still has to be read to search every run.
+    for (const args of [['--find', 'tree guys'], ['--next', '3', old]]) {
+      const r = cli(ws, args);
+      equal(r.status, 1, args.join(' '));
+      equal(r.stderr, expected, args.join(' '));
     }
   } finally {
     await rm(ws, { recursive: true, force: true });
