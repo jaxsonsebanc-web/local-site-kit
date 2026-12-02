@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { createWriteStream, writeSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { createWriteStream, mkdirSync, writeSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { ROOT } from './paths.mjs';
 
 const SAFE_SHELL_ARG = /^[A-Za-z0-9@._:=\/+-]+$/;
@@ -15,28 +15,73 @@ export function checkShellArgs(args) {
 }
 
 /**
+ * Opens a run's log file, making its folder first. A log that cannot be opened or
+ * written never stops the run: logging just stops. Returns null when there is no logFile.
+ */
+function openLog(logFile) {
+  if (!logFile) return null;
+  let stream;
+  try {
+    mkdirSync(dirname(resolve(logFile)), { recursive: true });
+  } catch {
+    // createWriteStream below reports the same problem through 'error'.
+  }
+  try {
+    stream = createWriteStream(logFile);
+  } catch {
+    return null;
+  }
+  let broken = false;
+  // Kept for the stream's whole life, so a log error can never crash the process.
+  stream.on('error', () => {
+    broken = true;
+  });
+  return {
+    write(d) {
+      if (!broken) stream.write(d);
+    },
+    // Calls done once the file is closed, or right away if the log already failed.
+    close(done) {
+      let called = false;
+      const once = () => {
+        if (called) return;
+        called = true;
+        done();
+      };
+      if (broken) return once();
+      stream.once('error', once);
+      stream.once('close', once);
+      stream.end();
+    },
+  };
+}
+
+/**
  * Runs a command without ever building a shell string, except npm/npx on Windows
  * (they are .cmd files and need a shell); those args are checked first.
  */
 export function run(cmd, args = [], { cwd, env, inherit = false, logFile } = {}) {
   return new Promise((resolvePromise, reject) => {
     const useShell = process.platform === 'win32' && (cmd === 'npm' || cmd === 'npx');
+    // stdin is never an open pipe: nothing writes to it, so a child that reads it or
+    // waits at a prompt would hang. With inherit the user can answer the prompt.
+    const stdio = [inherit ? 'inherit' : 'ignore', 'pipe', 'pipe'];
     let child;
     try {
       if (useShell) {
         checkShellArgs(args);
         // Args passed the whitelist above, so joining them is safe. Passing an args
         // array together with shell:true is deprecated in current Node.
-        child = spawn([cmd, ...args].join(' '), { cwd, env, shell: true, windowsHide: true });
+        child = spawn([cmd, ...args].join(' '), { cwd, env, stdio, shell: true, windowsHide: true });
       } else {
-        child = spawn(cmd, args, { cwd, env, shell: false, windowsHide: true });
+        child = spawn(cmd, args, { cwd, env, stdio, shell: false, windowsHide: true });
       }
     } catch (err) {
       reject(err);
       return;
     }
 
-    const log = logFile ? createWriteStream(logFile) : null;
+    const log = openLog(logFile);
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
@@ -57,7 +102,7 @@ export function run(cmd, args = [], { cwd, env, inherit = false, logFile } = {})
       if (settled) return;
       settled = true;
       const done = () => resolvePromise({ code, stdout, stderr });
-      if (log) log.end(done);
+      if (log) log.close(done);
       else done();
     };
     // A command that cannot start (not installed, bad path) is reported like any failure.
