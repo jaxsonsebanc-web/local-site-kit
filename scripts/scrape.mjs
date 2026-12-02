@@ -43,7 +43,7 @@ export function tradeLabels(text) {
 }
 
 /** Data rows in the scraper's results file. No file counts as none; any other read problem is a real error. */
-function countRows(path) {
+export function countRows(path) {
   let text;
   try {
     text = readFileSync(path, 'utf8');
