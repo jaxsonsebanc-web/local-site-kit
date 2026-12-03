@@ -97,8 +97,8 @@ changes those, and `/update` brings the changes to you.
 Before the restart, Claude runs outside the kit folder, so the list above doesn't apply yet and any command may
 ask. Claude tells you what each one does first. Start Claude the way README step 3 says
 (`claude --permission-mode manual`), so it asks before each command. If Claude says a command was blocked
-instead of asking, press Shift+Tab until the bottom of the window says *manual mode on*, and Claude runs it
-again. Expect these, and answer **Yes** to exactly these:
+instead of asking, press Shift+Tab until the bottom of the window says *manual mode on*, then type **done**, and
+Claude runs it again. Expect these, and answer **Yes** to exactly these:
 
 - reading the kit's setup guide from the web, right after you paste the first prompt: a line starting
   `irm https://raw.githubusercontent.com/`;

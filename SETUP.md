@@ -39,11 +39,11 @@ If all three are there, skip to step 4.
 
 ## 3. Install the missing ones
 
-First tell him: "Windows will ask whether to allow this app to make changes to your device. Click **Yes**.
-This can happen once for each tool. If Windows asks for a
-password, whoever owns or runs this computer types it. If nothing pops up within a minute, click the
-flashing shield on the taskbar at the bottom of the screen." Then run only the lines for the tools step 2 found
-missing or too old, one at a time, each with `run_in_background` or a 10-minute timeout:
+First tell him: "Windows will ask whether to allow this app to make changes to your device. Click **Yes**. This can
+happen once for each tool. If Windows asks for a password, whoever owns or runs this computer types it. If nothing
+pops up within a minute, click the flashing shield on the taskbar at the bottom of the screen." Then run only the
+lines for the tools step 2 found missing or too old, one at a time, each with `run_in_background` or a 10-minute
+timeout:
 
 - Git: `winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements`
 - Node (missing, or older than 22.23.4): `winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements`

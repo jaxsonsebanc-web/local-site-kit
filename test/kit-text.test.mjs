@@ -66,6 +66,8 @@ const DENY_INNER = [
   'gh api -X PUT repos/* *', // the invite with anything after it, like -X PATCH -f visibility=public
   'node scripts/*..*', // a "script" reached through ../ is not one of the kit's scripts
   'gh repo create *..*', // a --source folder reached through ../ is not a site's folder
+  'gh api -X PUT repos/*?*', 'gh api -X PUT repos/*#*', // a query or fragment can hide a second login after the pinned one
+  'gh repo create *--source*--source*', 'gh repo create * -s *', // a second --source (or -s) would win over the first
 ];
 
 // The kit code the allowed commands run, anchored at the kit folder with a leading `/`. Never workspace/.
@@ -121,7 +123,12 @@ test('the Edit denies cover only the kit code, anchored at the kit folder, and n
     const path = /^Edit\(\/(.+)\)$/.exec(rule)?.[1];
     // A bare name or `dir/**` without the leading `/` matches at any depth: a site's own package.json too.
     ok(path, `${rule} must start with "/" so it matches only in the kit folder`);
-    ok(!/^workspace/.test(path) && path !== '.claude/skills/impeccable/**', `${rule} would stop Claude editing his sites or installing impeccable`);
+    // A rule covers a folder when its path, without a trailing `**`, is a prefix of the folder: `.claude/skills/**`
+    // and `.claude/**` would cover the impeccable skill, `/**` would cover everything.
+    const covered = path.replace(/\*\*$/, '');
+    for (const open of ['workspace/', '.claude/skills/impeccable/']) {
+      ok(!open.startsWith(covered), `${rule} would stop Claude editing his sites or installing impeccable (${open})`);
+    }
     // node_modules is installed by npm ci and never tracked; every other path is kit code that exists.
     if (path === 'node_modules/**') continue;
     const target = path.replace(/\/\*\*$/, '');
@@ -285,6 +292,10 @@ test('/handoff makes a private repo; a public or internal repo, or a visibility 
     'gh repo edit',
     'gh api -X PUT repos/me/x/collaborators/jaxsonsebanc-web -X PATCH -f visibility=public',
     'gh repo create x-site --private --source workspace/sites/../.. --push',
+    'gh api -X PUT repos/me/x-site/collaborators/evil?a=/collaborators/jaxsonsebanc-web',
+    'gh api -X PUT repos/me/x-site/collaborators/evil#a=/collaborators/jaxsonsebanc-web',
+    'gh repo create x-site --private --source workspace/sites/y --push --source C:/other --push',
+    'gh repo create x-site --private --source workspace/sites/y -s C:/other --push',
   ]) {
     ok(denied(c), `\`${c}\` must be denied`);
   }
@@ -678,4 +689,16 @@ test('the docs carry the pre-send fixes: manual mode, S mode, deletes ask first,
   const claude = textOf('CLAUDE.md');
   ok(claude.includes('Deleting asks first') && claude.includes('GitHub username'), 'CLAUDE.md says deletes ask first and allows the GitHub username');
   ok(textOf('.claude/skills/handoff/SKILL.md').includes('delete the demo for'), 'handoff tells him how to ask for the demo delete');
+});
+
+test('Claude warns him before a permission question, since it cannot talk while one is open', () => {
+  const flat = (file) => textOf(file).replace(/\s+/g, ' ');
+  const handoff = flat('.claude/skills/handoff/SKILL.md');
+  ok(handoff.includes('Before you run it, tell him Claude Code may ask permission for this invite, and Yes is right if the question names his partner\'s username.'), 'handoff step 5 warns him first');
+  ok(handoff.includes('Before you run it, tell him Claude Code will ask, and Yes is right if the question names `<slug>`.'), 'handoff step 6 warns him first');
+  ok(flat('CLAUDE.md').includes('Before you run it, tell him Claude Code will ask, and Yes is right if the question names `<slug>`.'), 'CLAUDE.md warns him before the demo delete');
+  ok(flat('docs/PERMISSIONS.md').includes('says *manual mode on*, then type **done**, and Claude runs it again.'), 'PERMISSIONS.md has him type done');
+  const calling = flat('docs/CALLING-RULES.md');
+  ok(calling.includes('Chennette v. Porch.com, 50 F.4th 1217 (9th Cir. 2022)'), 'CALLING-RULES cites the appeals court case');
+  ok(textOf('scripts/save-config.mjs').includes('so the step is to rename it first.'), 'the save-config comment says rename');
 });

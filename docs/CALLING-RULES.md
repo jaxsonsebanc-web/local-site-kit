@@ -62,6 +62,9 @@ brings you under Indiana's law for telephone sellers, whose registration rules c
   https://www.ecfr.gov/current/title-47/chapter-I/subchapter-B/part-64/subpart-L/section-64.1200
 - The FCC's 2003 order presuming registered cell phones are personal (paragraph 36):
   https://docs.fcc.gov/public/attachments/FCC-03-153A1.pdf
+- The federal appeals court case on a cell phone used for both home and business: Chennette v. Porch.com,
+  50 F.4th 1217 (9th Cir. 2022):
+  https://cdn.ca9.uscourts.gov/datastore/opinions/2022/10/12/20-35962.pdf
 - Indiana Code, Title 24, Article 5 (chapter 12 covers telephone sales calls):
   https://iga.in.gov/ic/2026/Title_24/Article_5.pdf
 

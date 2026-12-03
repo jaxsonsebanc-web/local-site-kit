@@ -77,8 +77,9 @@ Get the partner's GitHub username from `partnerGithub` in `workspace/config.json
 it and save it with `node scripts/save-config.mjs --partner <github-user>`.
 
 Run `gh api -X PUT repos/<login>/<slug>-site/collaborators/<partner>`. This sends his partner an invite to the
-repo. Claude Code asks him first unless the partner's username is `jaxsonsebanc-web`. If it asks, tell him Yes is
-right if the name in the question is his partner's. Don't repeat the command's output to him.
+repo. Claude Code asks him first unless the partner's username is `jaxsonsebanc-web`. Before you run it, tell him
+Claude Code may ask permission for this invite, and Yes is right if the question names his partner's username.
+Don't repeat the command's output to him.
 
 ## 6. The message for his partner
 
@@ -92,5 +93,5 @@ Write a short message he can copy and send his partner himself (you never send i
 > Everything else is in HANDOFF.md.
 
 Tell him that's it: his partner takes it from here. Then tell him: "When your partner says the new version is
-live, type: delete the demo for <business name>." When he does, run `npx wrangler pages project delete <slug>`;
-Claude Code asks him first, and Yes is right if the name matches.
+live, type: delete the demo for <business name>." When he does, run `npx wrangler pages project delete <slug>`.
+Before you run it, tell him Claude Code will ask, and Yes is right if the question names `<slug>`.
