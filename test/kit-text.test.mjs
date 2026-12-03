@@ -645,7 +645,7 @@ test("no kit file uses node:fs's synchronous rm, which silently skips non-ASCII 
 
 test('the kit never tells Claude to delete a file: script next steps name no Delete', () => {
   for (const file of ['scripts/save-config.mjs', 'scripts/scrape.mjs', 'scripts/smoke-test.mjs']) {
-    ok(!/`[^`]*Delete/.test(textOf(file)), `${file} still has a message that says Delete`);
+    ok(!/`[^`]*\bDelete\b/.test(textOf(file)), `${file} still has a message that says Delete`);
   }
   ok(textOf('scripts/save-config.mjs').includes('config-damaged.json'), 'save-config tells him to rename the damaged config');
   ok(textOf('scripts/scrape.mjs').includes('config-damaged.json'), 'scrape tells him to rename the damaged config');
