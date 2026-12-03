@@ -67,7 +67,7 @@ const DENY_INNER = [
   'node scripts/*..*', // a "script" reached through ../ is not one of the kit's scripts
   'gh repo create *..*', // a --source folder reached through ../ is not a site's folder
   'gh api -X PUT repos/*?*', 'gh api -X PUT repos/*#*', // a query or fragment can hide a second login after the pinned one
-  'gh repo create *--source*--source*', 'gh repo create * -s *', // a second --source (or -s) would win over the first
+  'gh repo create *--source*--source*', 'gh repo create * -s*', // a second --source (or -s) would win over the first
 ];
 
 // The kit code the allowed commands run, anchored at the kit folder with a leading `/`. Never workspace/.
@@ -296,6 +296,8 @@ test('/handoff makes a private repo; a public or internal repo, or a visibility 
     'gh api -X PUT repos/me/x-site/collaborators/evil#a=/collaborators/jaxsonsebanc-web',
     'gh repo create x-site --private --source workspace/sites/y --push --source C:/other --push',
     'gh repo create x-site --private --source workspace/sites/y -s C:/other --push',
+    'gh repo create x-site --private --source workspace/sites/y -s=C:/other --push',
+    'gh repo create x-site --private --source workspace/sites/y -sC:/other --push',
   ]) {
     ok(denied(c), `\`${c}\` must be denied`);
   }
