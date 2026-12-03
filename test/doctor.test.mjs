@@ -74,7 +74,7 @@ test('formatChecklist writes a tick, a cross with its fix, or a warning', () => 
 });
 
 test('impeccableArgs pins the version and passes the shell check', () => {
-  deepEqual(impeccableArgs(), ['-y', 'impeccable@4.13.0', 'install', '--providers=claude', '--scope=project']);
+  deepEqual(impeccableArgs(), ['-y', 'impeccable@4.13.0', 'install', '-y', '--providers=claude', '--scope=project']);
   equal(IMPECCABLE_VERSION, '4.13.0');
   checkShellArgs(impeccableArgs());
 });
@@ -177,7 +177,8 @@ test('cleanupSmoke keeps the project warning when the folder cannot be removed, 
     });
     equal(r.deleted, false);
     match(r.warning, /lsk-smoke-abc123/);
-    match(r.folderWarning, /Delete that folder by hand/);
+    match(r.folderWarning, /They do no harm; your partner can remove them/);
+    ok(!/Delete/.test(r.folderWarning), r.folderWarning);
   });
 });
 

@@ -23,12 +23,14 @@ code blocks (grey boxes) are for him to paste into his own PowerShell window, ne
 1. Check the internet works: open any web page in your browser.
 2. "Not installed yet" or "could not be started": Claude runs `node scripts/get-scraper.mjs`, which downloads
    the map search tool again and checks it. Then `npm run doctor`: its `Map scraper` line should be `✓`.
-3. "Found nothing": check the town in your settings is spelled right, as `Town, ST` (like `Delphi, IN`).
+3. If the map scraper is "not installed" again soon after `get-scraper` fixed it, Windows Security may be
+   removing it. Tell your partner.
+4. "Found nothing": check the town in your settings is spelled right, as `Town, ST` (like `Delphi, IN`).
    Claude can show you `workspace/config.json`, and fix a wrong town with
    `node scripts/save-config.mjs --home "<Town, ST>"`. Or search another town: `/find-leads Kokomo IN`.
-4. "Stopped with an error": Claude reads the last lines of the `scrape.log` file it names, to see why, and
+5. "Stopped with an error": Claude reads the last lines of the `scrape.log` file it names, to see why, and
    tells you in plain words.
-5. Run `/find-leads` again.
+6. Run `/find-leads` again.
 
 **Tell your partner** when it fails twice after these steps. Send the `✖` lines, and the `scrape.log` file if
 there is one.
@@ -81,6 +83,9 @@ there is one.
    gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key
    ```
 
+   If it asks *Authenticate Git with your GitHub credentials?*, type Y and press Enter. When it shows a code like
+   `ABCD-1234`, copy it, press Enter to open the browser, paste the code, then click **Continue** and
+   **Authorize**.
 3. Claude then runs `gh auth status`, `gh auth setup-git` and `node scripts/git-identity.mjs`, one at a time.
    The last one prints a `✓` line when everything is right.
 4. If the window says `gh` is not recognized, see [Command not found](#command-not-found).
@@ -145,7 +150,13 @@ or "npm ERR!".
 
    Still not found? Restart the computer and try once more.
 2. **`claude` itself not found**, right after installing Claude Code: close the PowerShell window and open a
-   new one. Then type `claude` again.
+   new one. Then type `claude` again. Still not recognized? Paste these two lines, one at a time, then close the
+   window and open a new one:
+
+   ```powershell
+   $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
+   [Environment]::SetEnvironmentVariable('PATH', "$currentPath;$env:USERPROFILE\.local\bin", 'User')
+   ```
 3. **Never installed, or still missing after a restart:** Claude reads SETUP.md and does its install step for
    the missing tool (Git, Node or the GitHub CLI), then you restart in a new window as in step 1, and type
    `/setup`.
@@ -171,3 +182,20 @@ https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-or
   picks up where it stopped.
 
 **Tell your partner** if you hit the limit so often that the kit gets hard to use.
+
+## S mode
+
+**What you'll see:** Windows won't open PowerShell, or says it only allows apps from the Microsoft Store.
+
+Your computer is in *S mode*, which only runs apps from the Microsoft Store, so PowerShell and Claude Code can't
+run. Switching out of S mode is free, but you can't switch back. It's the computer owner's call: if someone else
+owns it, ask them first. Microsoft's steps:
+https://support.microsoft.com/en-us/windows/experience/platform-variants/switching-out-of-s-mode-in-windows
+(on Windows 11 it starts at Settings → System → Activation).
+
+**Tell your partner** if you get stuck.
+
+## School or work computers
+
+A computer from a school or a job usually blocks installing these tools, and its owner may not allow it. Use a
+computer you or your family own.

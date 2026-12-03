@@ -85,7 +85,7 @@ test('writeConfig replaces the file in one step and leaves no temp file behind',
   }
 });
 
-test('save-config CLI on a damaged settings file says to delete it, and that step works', async () => {
+test('save-config CLI on a damaged settings file says to rename it, and that step works', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lsk tést-'));
   try {
     const env = { ...process.env, LSK_WORKSPACE: dir };
@@ -96,7 +96,8 @@ test('save-config CLI on a damaged settings file says to delete it, and that ste
     ok(r.stderr.startsWith('✖ '), r.stderr);
     ok(!r.stderr.includes('    at '), r.stderr);
     const step = r.stderr.split('\n').find((l) => l.startsWith('→ '));
-    ok(step.includes('Delete') && step.includes('config.json'), step);
+    ok(step.includes('Rename') && step.includes('config-damaged.json') && step.includes('config.json'), step);
+    ok(!step.includes('Delete'), step);
     ok(!step.includes('--home'), step);
     unlinkSync(path); // not rmSync: on Node 25 for Windows it silently skips paths like "lsk tést-"
     r = spawnSync(process.execPath, [cli, '--home', 'Delphi, IN'], { env, encoding: 'utf8' });

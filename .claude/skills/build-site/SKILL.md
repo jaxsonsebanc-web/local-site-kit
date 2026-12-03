@@ -151,9 +151,10 @@ These apply to every demo:
 ## 7. Build
 
 Restyle the starter sections in `workspace/sites/<slug>/src/components/sections/` and
-`src/styles/global.css` to the direction. Replace or remove sections freely, add only what the facts can
-fill, and keep it one long page unless the facts fill more. Every fact on the page comes from `site.json`.
-Remove every `data-starter` attribute as you finish each section.
+`workspace/sites/<slug>/src/styles/global.css` to the direction. Replace or remove sections freely (to remove one,
+take it off the page and leave its file; never delete files), add only what the facts can fill, and keep it one
+long page unless the facts fill more. Every fact on the page comes from `site.json`. Remove every `data-starter`
+attribute as you finish each section.
 
 Then run `node scripts/check-site.mjs <slug>`. Fix everything it lists and run it again until it ends with
 `✓ All checks passed (demo mode)`.

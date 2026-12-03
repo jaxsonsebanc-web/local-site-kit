@@ -13,6 +13,9 @@ How to work:
   active yet. **Before each one, tell him in one line what it does and that Yes is right for it**, like:
   "Next I check whether Git is installed. If Claude asks permission, choose Yes." This applies only to the
   commands this file names. If Claude Code asks about anything else, tell him to answer No.
+- If Claude Code blocks one of these commands instead of asking (it says the action was blocked or denied),
+  don't reword it or try another way. Tell him: "Press Shift+Tab until the bottom of the window says *manual
+  mode on*, then type **done**." Then run the same command again, and he chooses Yes.
 - The commands are PowerShell. Run them with your PowerShell tool, one per tool call, exactly as written.
 - Never show him a raw error without a next step. If a step here fails twice, stop and tell him to show the
   lines to his partner.
@@ -37,8 +40,10 @@ If all three are there, skip to step 4.
 ## 3. Install the missing ones
 
 First tell him: "Windows will ask whether to allow this app to make changes to your device. Click **Yes**.
-This can happen once for each tool." Then run only the lines for the tools step 2 found missing or too old,
-one at a time, each with `run_in_background` or a 10-minute timeout:
+This can happen once for each tool. If Windows asks for a
+password, whoever owns or runs this computer types it. If nothing pops up within a minute, click the
+flashing shield on the taskbar at the bottom of the screen." Then run only the lines for the tools step 2 found
+missing or too old, one at a time, each with `run_in_background` or a 10-minute timeout:
 
 - Git: `winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements`
 - Node (missing, or older than 22.23.4): `winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements`
@@ -98,8 +103,8 @@ plain words:
    cd "$HOME\local-site-kit"; claude
    ```
 
-5. Claude asks whether you trust this folder. Choose **Yes**. (It lists the commands the kit allows; those are
-   explained in docs/PERMISSIONS.md.)
+5. Claude asks whether you trust this folder. Choose **Yes**. (The question lists the commands the kit allows.
+   That's expected; they're explained in docs/PERMISSIONS.md.)
 6. Type `/setup` and press Enter.
 
 That's the end of this file. `/setup` installs the rest, helps him make the Cloudflare and GitHub accounts,

@@ -3,7 +3,7 @@ export const IMPECCABLE_VERSION = '4.13.0';
 
 /** The npx arguments that install the pinned design skill into this kit folder. */
 export function impeccableArgs() {
-  return ['-y', `impeccable@${IMPECCABLE_VERSION}`, 'install', '--providers=claude', '--scope=project'];
+  return ['-y', `impeccable@${IMPECCABLE_VERSION}`, 'install', '-y', '--providers=claude', '--scope=project'];
 }
 
 /** Compares dotted version numbers: 1 when a is newer, -1 when older, 0 when the same. */

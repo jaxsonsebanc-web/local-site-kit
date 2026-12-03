@@ -35,8 +35,13 @@ built-in command with a similar name that does something else.
   him answer a permission prompt.
 - A few things are blocked outright: a public or internal GitHub repo, changing a repo's visibility, a kit
   script reached through `..` (so never put `..` in a `node scripts/` command, not even in a message), and
-  edits to the kit's own code (`scripts/`, `package.json`, this file, `.claude/settings.json`). Never look for
-  another way to do a blocked thing: tell him what you were doing and to ask his partner.
+  edits to the kit's own files (everything outside `workspace/`: `scripts/`, the skills, `docs/`, `template/`,
+  `package.json`, this file, `.claude/settings.json`). Never look for another way to do a blocked thing: tell him
+  what you were doing and to ask his partner.
+- **Deleting asks first.** Never delete files or folders: to drop something from a site, stop using it and leave
+  the file. The one delete the kit does is a demo, with `npx wrangler pages project delete <slug>`, and only when
+  he asks for it after his partner says the new version is live. Claude Code asks him first: tell him the
+  question names `<slug>`, and Yes is right if that's the demo he meant.
 - Use the Bash tool when it exists. Otherwise use PowerShell; the commands are the same.
 - Long commands run in the background (`run_in_background`), or with a 10-minute timeout: logins, map searches,
   the smoke test, `npm ci`, `npx playwright install chromium`, `new-site` (it installs the site's tools) and
@@ -62,7 +67,8 @@ built-in command with a similar name that does something else.
 - **`workspace/` is private.** It holds real phone numbers and his sites. Never commit it to the kit, paste it
   anywhere, or upload it anywhere except the private GitHub repo `/handoff` makes for one site.
 - **Logins are private.** Never repeat an email, account name or account id that a login command prints. Say
-  only "logged in" or "not logged in".
+  only "logged in" or "not logged in". The one exception: his GitHub username, in the repo link of `/handoff`'s
+  message for his partner.
 - **Permission prompts.** The kit's work is a command this file, SETUP.md or a skill tells you to run. If
   Claude Code asks permission for anything else, tell him to answer No and ask his partner. Never ask him to
   approve a command the kit didn't tell you to run.

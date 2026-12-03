@@ -34,9 +34,10 @@ If you picked "don't ask again" by mistake, it's saved on this computer only, in
 
 ## What Claude may do without asking
 
-**Files.** The kit starts Claude in a mode that accepts file edits: Claude can create and change files inside
-the kit folder without asking each time, and run simple file commands there (making folders, copying and
-moving files). That's how it writes your call sheets and builds sites.
+**Files.** The kit starts Claude in a mode that accepts file edits: Claude can create and change files in the
+kit's `workspace` folder without asking each time, and run simple file commands there (making folders, copying,
+moving and renaming files). That's how it writes your call sheets and builds sites. Deleting a file or folder
+always asks first.
 
 **Commands.** These are the only commands the kit allows without a question, grouped by what they're for. Each
 one is allowed only as written here. A few end in "followed by" something: a script's name, a site's name, or
@@ -55,8 +56,6 @@ The kit itself:
 Building and showing sites:
 - `npx wrangler login` and `npx wrangler whoami`: log in to your Cloudflare account with Cloudflare's tool, and
   check the login.
-- `npx wrangler pages project delete` followed by a site's name: removes that demo site from your Cloudflare
-  account, when you ask for it after your partner's version is live (`/handoff` explains).
 - `npx playwright install chromium`: installs the browser the kit uses to take screenshots of a site.
 
 Getting the newest kit (`/update`):
@@ -68,27 +67,38 @@ GitHub:
 - `gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key`, `gh auth status` and
   `gh auth setup-git`: log in to GitHub, check the login, and let Git use it.
 - `gh api user --jq .login`: reads your GitHub username, so `/handoff` can find your site on GitHub.
-- `gh repo create` followed by a site's name: makes a new private place on GitHub for one sold site
-  (`/handoff`).
+- `gh repo create` followed by a site's name, `--private`, and that site's folder under `workspace/sites/`:
+  makes a new private place on GitHub for one sold site (`/handoff`).
 - `gh repo view` followed by a site's name: checks whether that place already exists.
-- `gh api -X PUT repos/` (then your username, the site, and `/collaborators/` with your partner's username):
-  invites your partner to that one site, so your partner can take it from there.
+- `gh api -X PUT repos/` (then your username, the site, and `/collaborators/jaxsonsebanc-web`): invites your
+  partner to that one site, so your partner can take it from there. Inviting any other username asks first:
+  answer **Yes** only if that name is your partner's.
 
 The kit's own scripts save each site's versions with Git and send a sold site to GitHub themselves, so those
 Git commands aren't on this list.
 
 Nothing on this list can delete a GitHub repository or files outside the kit folder.
 
-**Blocked outright.** Some things are blocked, so Claude can't do them even if you or a web page asks: making
-a public GitHub repo (or one anyone at a company can see), changing who can see a repo, running a "script"
-from outside the kit's `scripts` folder, and changing the kit's own code and settings (its scripts,
-`package.json`, `CLAUDE.md` and `.claude/settings.json`). Your partner changes those, and `/update` brings the
-changes to you.
+**Asks first.** Two kinds of command always ask, even though the kit knows them:
+- `npx wrangler pages project delete` followed by a site's name: removes that demo from your Cloudflare
+  account. Answer **Yes** only when you asked Claude to delete that demo (after your partner says the new
+  version is live) and the name in the question is that site's.
+- deleting files or folders (`rm`, `rmdir`, `Remove-Item`, `del`): the kit never deletes files, so answer
+  **No**.
+
+**Blocked outright.** Some things are blocked, so Claude can't do them even if you or a web page asks: making a
+public GitHub repo (or one anyone at a company can see), changing who can see a repo, running a "script" from
+outside the kit's `scripts` folder, and changing the kit's own files (its scripts, skills, docs, template,
+`package.json`, `CLAUDE.md` and `.claude/settings.json`; Claude edits only inside `workspace`). Your partner
+changes those, and `/update` brings the changes to you.
 
 ## The questions during the first setup
 
-Before the restart, Claude runs outside the kit folder, so the list above doesn't apply yet and any command
-may ask. Claude tells you what each one does first. Expect these, and answer **Yes** to exactly these:
+Before the restart, Claude runs outside the kit folder, so the list above doesn't apply yet and any command may
+ask. Claude tells you what each one does first. Start Claude the way README step 3 says
+(`claude --permission-mode manual`), so it asks before each command. If Claude says a command was blocked
+instead of asking, press Shift+Tab until the bottom of the window says *manual mode on*, and Claude runs it
+again. Expect these, and answer **Yes** to exactly these:
 
 - reading the kit's setup guide from the web, right after you paste the first prompt: a line starting
   `irm https://raw.githubusercontent.com/`;
@@ -106,7 +116,7 @@ After the restart, Claude asks whether you trust the kit folder. Yes. From then 
 
 Answer **No** and ask your partner when Claude asks about anything else, for example:
 
-- deleting files or folders (commands like `rm`, `del` or `Remove-Item`);
+- deleting files or folders (commands like `rm`, `del` or `Remove-Item`): the kit never does this;
 - downloading and running something from the internet that the kit didn't name;
 - running the design skill directly (a command starting `.claude/skills/impeccable/scripts/impeccable`): the
   kit runs it only through `node scripts/design.mjs`, in the site's own folder;

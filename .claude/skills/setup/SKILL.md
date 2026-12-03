@@ -106,8 +106,11 @@ command to paste into a second PowerShell window (Start → type PowerShell → 
 - Cloudflare: `cd "$HOME\local-site-kit"; npx.cmd wrangler login`
 - GitHub: `gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key`
 
-Tell him to finish the browser step there, close that window, and type **done** here. Then run the step's
-verify. Use `npx.cmd` in anything he pastes, never `npx`: his own PowerShell may refuse to run `npx`.
+Tell him to finish the browser step there. For GitHub: if it asks *Authenticate Git with your GitHub
+credentials?*, type Y and press Enter. When it shows a code like `ABCD-1234`, copy it, press Enter to open the
+browser, paste the code, then click **Continue** and **Authorize**. Then tell him to close that
+window and type **done** here, and run the step's verify. Use `npx.cmd` in anything he pastes, never `npx`: his
+own PowerShell may refuse to run `npx`.
 If it still fails, see `docs/TROUBLESHOOTING.md#cloudflare-login` or `#github-login`.
 
 ## 8. Real test

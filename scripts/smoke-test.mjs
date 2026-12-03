@@ -57,7 +57,7 @@ export async function cleanupSmoke({ project, smokeDir = SMOKE_DIR, wranglerImpl
   try {
     await rmImpl(smokeDir, { recursive: true, force: true });
   } catch {
-    folderWarning = `The test files in ${smokeDir} could not be removed. Delete that folder by hand.`;
+    folderWarning = `The test files in ${smokeDir} could not be removed. They do no harm; your partner can remove them.`;
   }
   return { deleted, warning, folderWarning };
 }

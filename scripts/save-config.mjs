@@ -38,7 +38,7 @@ function main() {
     saved = readConfig(CONFIG_PATH);
   } catch (err) {
     // Running /setup again would hit the same damaged file, so the step is to remove it first.
-    if (err.code === 'CONFIG_DAMAGED') return fail(err.message, `Delete ${CONFIG_PATH}, then run /setup again.`);
+    if (err.code === 'CONFIG_DAMAGED') return fail(err.message, `Rename ${CONFIG_PATH} to config-damaged.json, then run /setup again.`);
     throw err;
   }
   const cfg = { homeTown: '', state: '', nearbyTowns: [], partnerGithub: '', ...(saved ?? {}) };

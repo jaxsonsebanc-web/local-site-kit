@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -40,11 +41,23 @@ function agentTextFiles() {
 // through node scripts/design.mjs, in the site's folder.
 const INNER = [
   'npm ci', 'npm run doctor', 'node scripts/*',
-  'npx wrangler login', 'npx wrangler whoami', 'npx wrangler pages project delete *', 'npx playwright install chromium',
+  'npx wrangler login', 'npx wrangler whoami', 'npx playwright install chromium',
   'git pull', 'git log --oneline ORIG_HEAD..HEAD', 'git diff --name-only ORIG_HEAD HEAD',
   'gh auth login --hostname github.com --git-protocol https --web --skip-ssh-key', 'gh auth status', 'gh auth setup-git',
-  'gh api user --jq .login', 'gh repo view *', 'gh repo create *', 'gh api -X PUT repos/*/collaborators/*',
+  'gh api user --jq .login', 'gh repo view *',
+  'gh repo create *-site --private --source workspace/sites/* --push', // the handoff repo, in the form /handoff writes it
+  'gh api -X PUT repos/*/collaborators/jaxsonsebanc-web', // the invite, pinned to the partner's login
 ];
+
+// These ask him in every mode, the kit's acceptEdits too (which would otherwise accept rm and Remove-Item in the
+// folder). The wrangler delete is the one command the kit names; the other three catch what it never does.
+const ASK = [
+  'Bash(npx wrangler pages project delete *)', 'Bash(rm *)', 'Bash(rmdir *)',
+  'PowerShell(npx wrangler pages project delete *)', 'PowerShell(Remove-Item *)',
+];
+const KIT_NEVER_NAMES = ['rm *', 'rmdir *', 'Remove-Item *'];
+
+const PARTNER = 'jaxsonsebanc-web'; // the partner's GitHub login, which the invite rule is pinned to
 
 // Deny beats allow, whatever the order or how specific the allow rule is.
 const DENY_INNER = [
@@ -52,12 +65,19 @@ const DENY_INNER = [
   'gh repo edit *', // it can make a repo public
   'gh api -X PUT repos/* *', // the invite with anything after it, like -X PATCH -f visibility=public
   'node scripts/*..*', // a "script" reached through ../ is not one of the kit's scripts
+  'gh repo create *..*', // a --source folder reached through ../ is not a site's folder
 ];
 
 // The kit code the allowed commands run, anchored at the kit folder with a leading `/`. Never workspace/.
 const EDIT_DENY = [
   'Edit(/scripts/**)', 'Edit(/package.json)', 'Edit(/package-lock.json)', 'Edit(/node_modules/**)',
   'Edit(/.claude/settings.json)', 'Edit(/CLAUDE.md)',
+  // The rest of the kit's own files: everything outside workspace/ except the impeccable skill, which
+  // `npx impeccable install` writes.
+  'Edit(/template/**)', 'Edit(/data/**)', 'Edit(/docs/**)', 'Edit(/test/**)', 'Edit(/SETUP.md)', 'Edit(/README.md)',
+  'Edit(/LICENSE)', 'Edit(/.gitignore)', 'Edit(/.gitattributes)',
+  'Edit(/.claude/skills/setup/**)', 'Edit(/.claude/skills/find-leads/**)', 'Edit(/.claude/skills/build-site/**)',
+  'Edit(/.claude/skills/handoff/**)', 'Edit(/.claude/skills/update/**)',
 ];
 
 test('settings.json starts in acceptEdits and never bypasses permissions', () => {
@@ -101,7 +121,7 @@ test('the Edit denies cover only the kit code, anchored at the kit folder, and n
     const path = /^Edit\(\/(.+)\)$/.exec(rule)?.[1];
     // A bare name or `dir/**` without the leading `/` matches at any depth: a site's own package.json too.
     ok(path, `${rule} must start with "/" so it matches only in the kit folder`);
-    ok(!/workspace|template/.test(path), `${rule} would stop Claude editing his sites`);
+    ok(!/^workspace/.test(path) && path !== '.claude/skills/impeccable/**', `${rule} would stop Claude editing his sites or installing impeccable`);
     // node_modules is installed by npm ci and never tracked; every other path is kit code that exists.
     if (path === 'node_modules/**') continue;
     const target = path.replace(/\/\*\*$/, '');
@@ -191,11 +211,12 @@ function bashRules(rules = []) {
   return rules.filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1));
 }
 
-test('every command the kit text tells Claude to run matches an allow rule as written', () => {
-  const rules = bashRules(settings().permissions.allow);
-  const named = namedCommands();
+test('every command the kit text tells Claude to run matches an allow or ask rule as written', () => {
+  const { allow, ask } = settings().permissions;
+  const rules = [...bashRules(allow), ...bashRules(ask)];
+  const named = namedCommands().map(({ file, command }) => ({ file, command: command.replace('<partner>', PARTNER) }));
   for (const { file, command } of named) {
-    ok(rules.some((r) => matchesRule(command, r)), `${file}: \`${command}\` matches no allow rule`);
+    ok(rules.some((r) => matchesRule(command, r)), `${file}: \`${command}\` matches no allow or ask rule`);
     ok(!/&&|\|\||;|\|/.test(command.replace(/"[^"]*"/g, '""')), `${file}: \`${command}\` chains commands; use one per call`);
   }
   ok(named.length > 20, `expected the skills to name their commands in backticks, found ${named.length}`);
@@ -204,13 +225,34 @@ test('every command the kit text tells Claude to run matches an allow rule as wr
 test('every allow rule matches a command the kit text tells Claude to run', () => {
   // WebSearch and WebFetch name a whole tool, not a command: the skills use them to check a business has no
   // website, and they run nothing on this computer.
-  const named = namedCommands().map(({ command }) => command);
+  // The handoff text names the invite with a `<partner>` placeholder; the pinned rule allows only the kit's partner
+  // account, so `<partner>` stands for that login when a command is matched.
+  const named = namedCommands().map(({ command }) => command.replace('<partner>', PARTNER));
   for (const rule of settings().permissions.allow) {
     if (rule === 'WebSearch' || rule === 'WebFetch') continue;
     const inner = /^(?:Bash|PowerShell)\((.*)\)$/.exec(rule)?.[1];
     ok(inner !== undefined, `${rule} is neither a whole tool nor a Bash or PowerShell rule`);
     ok(named.some((c) => matchesRule(c, inner)), `${rule} matches no command the kit text names: remove it`);
   }
+  // The same for the ask rules, except the ones that exist to catch commands the kit never names.
+  for (const rule of settings().permissions.ask) {
+    const inner = /^(?:Bash|PowerShell)\((.*)\)$/.exec(rule)?.[1];
+    if (KIT_NEVER_NAMES.includes(inner)) continue;
+    ok(named.some((c) => matchesRule(c, inner)), `${rule} matches no command the kit text names: remove it`);
+  }
+});
+
+test('the ask list holds the wrangler delete and the file deletes, and nothing the kit names but the wrangler delete', () => {
+  const { allow, ask } = settings().permissions;
+  deepEqual([...ask].sort(), [...ASK].sort());
+  ok(!allow.some((r) => r.includes('wrangler pages project delete')), 'the wrangler delete is asked, never allowed');
+  const asks = (shell, c) => ask.filter((r) => r.startsWith(`${shell}(`)).map((r) => r.slice(shell.length + 1, -1)).some((r) => matchesRule(c, r));
+  ok(asks('Bash', 'rm -rf workspace'), 'rm -rf workspace asks');
+  ok(asks('Bash', 'rmdir workspace'), 'rmdir workspace asks');
+  ok(asks('PowerShell', 'Remove-Item -Recurse workspace'), 'Remove-Item -Recurse workspace asks');
+  ok(asks('Bash', 'npx wrangler pages project delete bobs-lawn-care'), 'the demo delete asks');
+  const hits = namedCommands().map(({ command }) => command.replace('<partner>', PARTNER)).filter((c) => asks('Bash', c));
+  ok(hits.length > 0 && hits.every((c) => c.startsWith('npx wrangler pages project delete')), `kit text names asked commands: ${hits}`);
 });
 
 test('no command the kit text tells Claude to run is denied', () => {
@@ -226,14 +268,23 @@ test('/handoff makes a private repo; a public or internal repo, or a visibility 
   const allowed = (c) => bashRules(allow).some((r) => matchesRule(c, r)) && !bashRules(deny).some((r) => matchesRule(c, r));
   const denied = (c) => bashRules(deny).some((r) => matchesRule(c, r));
   ok(allowed('gh repo create bobs-lawn-care-site --private --source workspace/sites/bobs-lawn-care --push'), 'the handoff repo');
-  ok(allowed('gh api -X PUT repos/me/bobs-lawn-care-site/collaborators/partner'), 'the partner invite');
+  ok(allowed('gh api -X PUT repos/me/bobs-lawn-care-site/collaborators/jaxsonsebanc-web'), 'the partner invite');
+  for (const c of [
+    'gh api -X PUT repos/me/bobs-lawn-care-site/collaborators/someone-else',
+    'gh repo create bobs-lawn-care-site --private',
+    'gh repo create x --private --source . --push',
+    'gh repo create notes --private --source workspace/sites/x --push',
+  ]) {
+    ok(!allowed(c), `\`${c}\` must not be allowed`);
+  }
   for (const c of [
     'gh repo create x --public --source workspace/sites/y --push',
     'gh repo create --public x',
     'gh repo create x --internal --source workspace/sites/y --push',
     'gh repo edit me/x --visibility public --accept-visibility-change-consequences',
     'gh repo edit',
-    'gh api -X PUT repos/me/x/collaborators/partner -X PATCH -f visibility=public',
+    'gh api -X PUT repos/me/x/collaborators/jaxsonsebanc-web -X PATCH -f visibility=public',
+    'gh repo create x-site --private --source workspace/sites/../.. --push',
   ]) {
     ok(denied(c), `\`${c}\` must be denied`);
   }
@@ -247,11 +298,31 @@ test('node scripts/ runs only the kit\'s own scripts, never a file reached throu
   }
 });
 
+// The owner's names are kept out of this public repo as hashes of single lowercase words, so this file doesn't
+// name them. The handle `<first><last>-web` splits into two words, neither of which is a name.
+const BANNED_NAME_HASHES = new Set([
+  '894d1be317f6562ab1eb2f1a8af46a1fef592f67133e82d20dd775b99b993af0',
+  'e478202760a01c80c247870b7e7d9f9f9352b4c6009cf8204fb78196cd95ef4f',
+]);
+
+/** True when any whole word of the text (lowercased, split on non-letters-or-digits) hashes into the set. */
+function hasBannedName(text, hashes = BANNED_NAME_HASHES) {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).some((w) => hashes.has(createHash('sha256').update(w).digest('hex')));
+}
+
+test('the banned-name helper bites on a whole word, in any case, and not on a longer word', () => {
+  const hashes = new Set([createHash('sha256').update('example').digest('hex')]);
+  ok(hasBannedName('An Example here', hashes), 'flags the word in any case');
+  ok(!hasBannedName('examples', hashes), 'leaves a longer word alone');
+  ok(!hasBannedName('jaxsonsebanc-web'), 'the partner handle is no name');
+});
+
 test('no kit file names the owner, his emails or a machine path', () => {
-  const banned = /\bJaxson\b|Sebanc(?!.*-web)|@gmail\.com|C:\\Users\\|\/c\/Users\//;
+  const banned = /@gmail\.com|C:\\Users\\|\/c\/Users\//;
   for (const file of kitFiles()) {
     const text = textOf(file);
     if (text === null) continue;
+    ok(!hasBannedName(text), `${file} contains a banned name`);
     const hit = banned.exec(text);
     ok(!hit, `${file} contains "${hit?.[0]}"`);
   }
@@ -570,4 +641,41 @@ test("no kit file uses node:fs's synchronous rm, which silently skips non-ASCII 
   for (const file of code) {
     ok(!use.test(textOf(file) ?? ''), `${file} uses ${name}: delete with unlinkSync, rmdirSync or await rm from node:fs/promises`);
   }
+});
+
+test('the kit never tells Claude to delete a file: script next steps name no Delete', () => {
+  for (const file of ['scripts/save-config.mjs', 'scripts/scrape.mjs', 'scripts/smoke-test.mjs']) {
+    ok(!/`[^`]*Delete/.test(textOf(file)), `${file} still has a message that says Delete`);
+  }
+  ok(textOf('scripts/save-config.mjs').includes('config-damaged.json'), 'save-config tells him to rename the damaged config');
+  ok(textOf('scripts/scrape.mjs').includes('config-damaged.json'), 'scrape tells him to rename the damaged config');
+});
+
+test('the docs carry the pre-send fixes: manual mode, S mode, deletes ask first, the Indiana rules', () => {
+  const readme = textOf('README.md');
+  ok(readme.includes('claude --permission-mode manual'), 'README starts Claude in manual mode');
+  ok(readme.includes("SetEnvironmentVariable('PATH'"), 'README has the PATH fix');
+  ok(readme.includes('docs/TROUBLESHOOTING.md#s-mode'), 'README links the S mode section');
+  const trouble = textOf('docs/TROUBLESHOOTING.md');
+  ok(/^## S mode$/m.test(trouble) && /^## School or work computers$/m.test(trouble), 'TROUBLESHOOTING has both new sections');
+  ok(trouble.includes('https://support.microsoft.com/en-us/windows/experience/platform-variants/switching-out-of-s-mode-in-windows'), 'TROUBLESHOOTING links the Microsoft S mode steps');
+  ok(trouble.includes("SetEnvironmentVariable('PATH'"), 'TROUBLESHOOTING has the PATH fix');
+  for (const doc of ['SETUP.md', 'docs/PERMISSIONS.md']) {
+    const text = textOf(doc).replace(/\s+/g, ' ');
+    ok(text.includes('Shift+Tab') && text.includes('manual mode on'), `${doc} says how to get back to manual mode`);
+  }
+  const calling = textOf('docs/CALLING-RULES.md');
+  ok(calling.includes('24-5-12-25') && calling.includes('24-5-12-8'), 'CALLING-RULES names the Indiana laws');
+  for (const url of [
+    'https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-310/section-310.6',
+    'https://www.ecfr.gov/current/title-47/chapter-I/subchapter-B/part-64/subpart-L/section-64.1200',
+    'https://docs.fcc.gov/public/attachments/FCC-03-153A1.pdf',
+    'https://iga.in.gov/ic/2026/Title_24/Article_5.pdf',
+  ]) {
+    ok(calling.includes(url), `CALLING-RULES links ${url}`);
+  }
+  ok(!calling.includes("whatever you're selling"), 'CALLING-RULES no longer says whatever you are selling');
+  const claude = textOf('CLAUDE.md');
+  ok(claude.includes('Deleting asks first') && claude.includes('GitHub username'), 'CLAUDE.md says deletes ask first and allows the GitHub username');
+  ok(textOf('.claude/skills/handoff/SKILL.md').includes('delete the demo for'), 'handoff tells him how to ask for the demo delete');
 });

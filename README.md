@@ -10,8 +10,9 @@ https://claude.com/pricing (check the page for the current price). Step-by-step 
 
 ## 2. Install Claude Code
 
-1. Click **Start**, type *PowerShell*, and press Enter. A window with a blinking cursor opens.
-2. Paste this line into it and press Enter:
+1. Click **Start**, type *PowerShell*, and press Enter. If a list shows, pick **Windows PowerShell**, not one
+   that says *ISE* or *(x86)*. A window with a blinking cursor opens.
+2. Copy this line, paste it into the window (right-click, or Ctrl+V), and press Enter:
 
    ```powershell
    irm https://claude.ai/install.ps1 | iex
@@ -22,11 +23,30 @@ https://claude.com/pricing (check the page for the current price). Step-by-step 
 Never used a window like this? The official terminal guide walks through it:
 https://code.claude.com/docs/en/terminal-guide#windows
 
+If Windows won't open PowerShell, or says it only allows apps from the Microsoft Store, see
+[S mode](docs/TROUBLESHOOTING.md#s-mode).
+
 ## 3. Start Claude and log in
 
-Type `claude` and press Enter. Answer its first questions, and when it asks how to log in, choose your Claude
-account (the one with Pro). A browser window opens: log in there, then come back to PowerShell. If Claude asks
-whether you trust this folder, choose Yes.
+Paste this and press Enter:
+
+```powershell
+claude --permission-mode manual
+```
+
+The `--permission-mode manual` part makes Claude ask you before each command during setup, so you see every
+step. Answer its first questions, and when it asks how to log in, choose your Claude account (the one with Pro).
+A browser window opens: log in there, then come back to PowerShell. If Claude asks whether you trust this
+folder, choose Yes.
+
+If PowerShell says `claude` is not recognized, paste these two lines, one at a time, pressing Enter after each:
+
+```powershell
+$currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
+[Environment]::SetEnvironmentVariable('PATH', "$currentPath;$env:USERPROFILE\.local\bin", 'User')
+```
+
+Then close the window, open PowerShell again, and paste the `claude --permission-mode manual` line again.
 
 ## 4. Paste one prompt
 
